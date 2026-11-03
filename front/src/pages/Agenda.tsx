@@ -26,6 +26,7 @@ import { VehicleFormDialog } from "@/components/dialogs/vehicle-form-dialog";
 import { formatDateTime } from "@/lib/format";
 import { maskCpfCnpj } from "@/lib/masks";
 import { extractApiErrorMessage, extractFieldErrors } from "@/lib/errors";
+import { useAuth } from "@/contexts/AuthContext";
 
 const statusClasses: Record<AppointmentStatus, string> = {
   SCHEDULED: "bg-status-open/10 text-status-open",
@@ -70,6 +71,9 @@ function toTimeInput(iso: string): string {
 }
 
 export default function AgendaPage() {
+  const { user } = useAuth();
+  const canCreateOrEdit = user?.role !== "MECHANIC";
+  const canDelete = user?.role === "ADMIN" || user?.role === "MANAGER";
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -268,7 +272,7 @@ export default function AgendaPage() {
       searchPlaceholder="Buscar por cliente ou placa..."
       searchValue={search}
       onSearchChange={setSearch}
-      onAdd={openCreate}
+      onAdd={canCreateOrEdit ? openCreate : undefined}
       addLabel="Novo Agendamento"
     >
       <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 max-w-xl">
@@ -367,24 +371,28 @@ export default function AgendaPage() {
                         })}
                         {appointment.status === "SCHEDULED" && (
                           <>
-                            <button
-                              type="button"
-                              onClick={() => openEdit(appointment)}
-                              title="Editar"
-                              aria-label={`Editar agendamento de ${appointment.client.name}`}
-                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                            >
-                              <IconPencil size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(appointment)}
-                              title="Remover"
-                              aria-label={`Remover agendamento de ${appointment.client.name}`}
-                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <IconTrash size={16} />
-                            </button>
+                            {canCreateOrEdit && (
+                              <button
+                                type="button"
+                                onClick={() => openEdit(appointment)}
+                                title="Editar"
+                                aria-label={`Editar agendamento de ${appointment.client.name}`}
+                                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                              >
+                                <IconPencil size={16} />
+                              </button>
+                            )}
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(appointment)}
+                                title="Remover"
+                                aria-label={`Remover agendamento de ${appointment.client.name}`}
+                                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <IconTrash size={16} />
+                              </button>
+                            )}
                           </>
                         )}
                       </div>

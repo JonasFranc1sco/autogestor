@@ -15,10 +15,13 @@ import {
 import { type Client } from "@/services/client.service";
 import { isInvalidPageError } from "@/services/pagination";
 import { extractApiErrorMessage } from "@/lib/errors";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function VehiclesPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const canManageVehicles = user?.role !== "MECHANIC";
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -111,7 +114,7 @@ export default function VehiclesPage() {
       searchPlaceholder="Buscar por placa, marca, modelo ou proprietário..."
       searchValue={search}
       onSearchChange={setSearch}
-      onAdd={openCreate}
+      onAdd={canManageVehicles ? openCreate : undefined}
       addLabel="Novo Veículo"
     >
       <div className="rounded-2xl border border-border bg-surface">
@@ -133,7 +136,7 @@ export default function VehiclesPage() {
                   <th className="px-4 py-3 max-md:hidden">Proprietário</th>
                   <th className="px-4 py-3 max-lg:hidden">Ano</th>
                   <th className="px-4 py-3 max-lg:hidden">Quilometragem</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
+                  {canManageVehicles && <th className="px-4 py-3 text-right">Ações</th>}
                 </tr>
               </thead>
               <tbody>
@@ -149,28 +152,30 @@ export default function VehiclesPage() {
                     <td className="px-4 py-3 text-muted-foreground max-md:hidden">{vehicle.owner.name}</td>
                     <td className="px-4 py-3 text-muted-foreground max-lg:hidden">{vehicle.year ?? "—"}</td>
                     <td className="px-4 py-3 text-muted-foreground max-lg:hidden">{vehicle.mileage ? `${vehicle.mileage} km` : "—"}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(vehicle)}
-                          aria-label={`Editar ${vehicle.license_plate ?? "veículo"}`}
-                          title="Editar"
-                          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                        >
-                          <IconPencil size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(vehicle)}
-                          aria-label={`Remover ${vehicle.license_plate ?? "veículo"}`}
-                          title="Remover"
-                          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <IconTrash size={16} />
-                        </button>
-                      </div>
-                    </td>
+                    {canManageVehicles && (
+                      <td className="px-4 py-3">
+                        <div className="flex justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEdit(vehicle)}
+                            aria-label={`Editar ${vehicle.license_plate ?? "veículo"}`}
+                            title="Editar"
+                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                          >
+                            <IconPencil size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(vehicle)}
+                            aria-label={`Remover ${vehicle.license_plate ?? "veículo"}`}
+                            title="Remover"
+                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <IconTrash size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

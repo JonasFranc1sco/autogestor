@@ -83,7 +83,8 @@ export default function ServiceOrderDetailPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isMechanic = user?.role === "MECHANIC";
-  const canEditItems = user?.role === "ADMIN" || user?.role === "MANAGER" || user?.role === "ATTENDANT";
+  const canManageCatalogServices = user?.role === "ADMIN" || user?.role === "MANAGER";
+  const canEditItems = canManageCatalogServices || user?.role === "ATTENDANT";
   const canEdit = canEditItems || isMechanic;
 
   const [order, setOrder] = useState<ServiceOrder | null>(null);
@@ -485,7 +486,7 @@ export default function ServiceOrderDetailPage() {
                 <div className="sm:col-span-4">
                   <SearchableSelect
                     label="Catálogo"
-                    optional
+                    optional={canManageCatalogServices}
                     value={row.service_id || null}
                     initialLabel={row.label ?? null}
                     onChange={(id, option) => {
@@ -505,10 +506,14 @@ export default function ServiceOrderDetailPage() {
                       );
                     }}
                     searchOptions={searchServices}
-                    placeholder="Serviço livre ou busque no catálogo..."
+                    placeholder={
+                      canManageCatalogServices
+                        ? "Serviço livre ou busque no catálogo..."
+                        : "Busque um serviço no catálogo..."
+                    }
                   />
                 </div>
-                {!row.service_id && (
+                {canManageCatalogServices && !row.service_id && (
                   <div className="sm:col-span-4">
                     <FormField
                       label="Nome do serviço"
@@ -523,7 +528,7 @@ export default function ServiceOrderDetailPage() {
                     />
                   </div>
                 )}
-                <div className={row.service_id ? "sm:col-span-3" : "sm:col-span-4"}>
+                <div className={row.service_id || !canManageCatalogServices ? "sm:col-span-3" : "sm:col-span-4"}>
                   <SearchableSelect
                     label="Mecânico"
                     optional
@@ -818,7 +823,7 @@ export default function ServiceOrderDetailPage() {
           <h2 className="flex items-center gap-2 font-semibold">
             <IconCash size={18} /> Pagamentos
           </h2>
-          {order.status !== "CANCELLED" && (
+          {!isMechanic && order.status !== "CANCELLED" && (
             <Button type="button" variant="outline" size="sm" onClick={() => setPaymentDialogOpen(true)}>
               Registrar pagamento
             </Button>
@@ -920,15 +925,17 @@ export default function ServiceOrderDetailPage() {
                     {attachment.uploaded_by_name ? ` · ${attachment.uploaded_by_name}` : ""}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteAttachment(attachment.id)}
-                  aria-label="Remover anexo"
-                  title="Remover"
-                  className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <IconTrash size={16} />
-                </button>
+                {(!isMechanic || (attachment.uploaded_by && attachment.uploaded_by === user?.id)) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteAttachment(attachment.id)}
+                    aria-label="Remover anexo"
+                    title="Remover"
+                    className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <IconTrash size={16} />
+                  </button>
+                )}
               </li>
             ))}
           </ul>

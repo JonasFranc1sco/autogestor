@@ -19,6 +19,7 @@ import {
   IconFileDollar,
 } from "@tabler/icons-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { type UserRole } from "@/services/user.service";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { ProfileDialog } from "@/components/layout/ProfileDialog";
 
@@ -31,26 +32,26 @@ interface SidebarProps {
 export function Sidebar({ onNavigate, onCloseMobile, mobileOpen = false }: SidebarProps) {
   const { user, logout } = useAuth();
   const [profileOpen, setProfileOpen] = useState(false);
-  const isAdminOrManager = user?.role === "ADMIN" || user?.role === "MANAGER";
+  const userRole = (user?.role ?? "ATTENDANT") as UserRole;
 
-  const navItems: { icon: typeof IconHome; label: string; to: string; adminOnly?: boolean }[] = [
+  const navItems: { icon: typeof IconHome; label: string; to: string; roles?: UserRole[] }[] = [
     { icon: IconHome, label: "Dashboard", to: "/dashboard" },
-    { icon: IconUsers, label: "Clientes", to: "/clientes" },
     { icon: IconClipboardList, label: "Ordens de Serviço", to: "/os" },
-    { icon: IconFileDollar, label: "Orçamento", to: "/orcamento" },
+    { icon: IconCalendar, label: "Agenda", to: "/agenda" },
+    { icon: IconUsers, label: "Clientes", to: "/clientes", roles: ["ADMIN", "MANAGER", "ATTENDANT"] },
     { icon: IconCar, label: "Veículos", to: "/veiculos" },
+    { icon: IconFileDollar, label: "Orçamento", to: "/orcamento", roles: ["ADMIN", "MANAGER", "ATTENDANT"] },
     { icon: IconBox, label: "Produtos", to: "/produtos" },
     { icon: IconTool, label: "Serviços", to: "/servicos" },
-    { icon: IconPackage, label: "Estoque", to: "/estoque" },
-    { icon: IconCalendar, label: "Agenda", to: "/agenda" },
-    { icon: IconCash, label: "Caixa", to: "/caixa" },
-    { icon: IconChartBar, label: "Relatórios", to: "/relatorios", adminOnly: true },
-    { icon: IconUsers, label: "Funcionários", to: "/funcionarios", adminOnly: true },
-    { icon: IconUserCog, label: "Usuários", to: "/usuarios", adminOnly: true },
-    { icon: IconSettings, label: "Configurações", to: "/configuracoes", adminOnly: true },
+    { icon: IconPackage, label: "Estoque", to: "/estoque", roles: ["ADMIN", "MANAGER"] },
+    { icon: IconCash, label: "Caixa", to: "/caixa", roles: ["ADMIN", "MANAGER", "ATTENDANT"] },
+    { icon: IconChartBar, label: "Relatórios", to: "/relatorios", roles: ["ADMIN", "MANAGER"] },
+    { icon: IconUsers, label: "Funcionários", to: "/funcionarios", roles: ["ADMIN", "MANAGER"] },
+    { icon: IconUserCog, label: "Usuários", to: "/usuarios", roles: ["ADMIN", "MANAGER"] },
+    { icon: IconSettings, label: "Configurações", to: "/configuracoes", roles: ["ADMIN", "MANAGER"] },
   ];
 
-  const visibleItems = navItems.filter((item) => !item.adminOnly || isAdminOrManager);
+  const visibleItems = navItems.filter((item) => !item.roles || item.roles.includes(userRole));
 
   return (
     <aside

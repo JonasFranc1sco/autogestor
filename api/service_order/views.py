@@ -240,6 +240,14 @@ class ServiceOrderViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        if (
+            request.user.role == Role.MECHANIC
+            and attachment.uploaded_by_id != request.user.id
+        ):
+            raise PermissionDenied(
+                "Mecânicos só podem remover anexos enviados por eles mesmos."
+            )
+
         attachment.file.delete(save=False)
         attachment.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

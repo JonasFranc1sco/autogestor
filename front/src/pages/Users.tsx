@@ -161,7 +161,7 @@ export default function UsersPage() {
       searchPlaceholder="Buscar por nome ou e-mail..."
       searchValue={search}
       onSearchChange={setSearch}
-      onAdd={openCreate}
+      onAdd={isAdmin ? openCreate : undefined}
       addLabel="Novo Usuário"
     >
       {!isAdmin && (

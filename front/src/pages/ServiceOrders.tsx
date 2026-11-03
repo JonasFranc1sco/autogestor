@@ -28,6 +28,7 @@ import { isInvalidPageError } from "@/services/pagination";
 import { formatCurrency, formatDate, parseDecimalValue } from "@/lib/format";
 import { maskCpfCnpj } from "@/lib/masks";
 import { extractApiErrorMessage, extractFieldErrors } from "@/lib/errors";
+import { useAuth } from "@/contexts/AuthContext";
 
 export const statusClasses: Record<ServiceOrderStatus, string> = {
   OPEN: "bg-status-open/10 text-status-open",
@@ -65,6 +66,9 @@ let rowKey = 0;
 export default function ServiceOrdersPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const canCreateOrder = user?.role !== "MECHANIC";
+  const canManageCatalogServices = user?.role === "ADMIN" || user?.role === "MANAGER";
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -385,8 +389,10 @@ export default function ServiceOrdersPage() {
     if (!clientId) errors.client = "Selecione o cliente.";
     if (!vehicleId) errors.vehicle = "Selecione o veículo.";
     for (const row of serviceRows) {
-      if (!row.service_id && !row.service_name.trim()) {
-        errors.services = "Informe o serviço (catálogo ou nome livre) em todas as linhas.";
+      if (!row.service_id && (!canManageCatalogServices || !row.service_name.trim())) {
+        errors.services = canManageCatalogServices
+          ? "Informe o serviço (catálogo ou nome livre) em todas as linhas."
+          : "Selecione um serviço do catálogo em todas as linhas.";
       }
     }
     for (const row of productRows) {
@@ -446,7 +452,7 @@ export default function ServiceOrdersPage() {
       searchPlaceholder="Buscar por número, cliente ou placa..."
       searchValue={search}
       onSearchChange={setSearch}
-      onAdd={openCreate}
+      onAdd={canCreateOrder ? openCreate : undefined}
       addLabel="Nova OS"
     >
       <div className="mb-4 grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -636,7 +642,7 @@ export default function ServiceOrdersPage() {
                 <div
                   key={row.key}
                   className={`grid grid-cols-1 items-end gap-3 rounded-lg border border-border/50 p-3 ${
-                    row.service_id
+                    row.service_id || !canManageCatalogServices
                       ? "sm:grid-cols-[2fr_2fr_130px_130px_auto]"
                       : "sm:grid-cols-[1.5fr_1.5fr_1.5fr_120px_120px_auto]"
                   }`}
@@ -644,15 +650,19 @@ export default function ServiceOrdersPage() {
                   <div className="min-w-0">
                     <SearchableSelect
                       label="Catálogo"
-                      optional
+                      optional={canManageCatalogServices}
                       value={row.service_id || null}
                       initialLabel={row.label ?? null}
                       onChange={(id, option) => handleServiceSelect(row.key, id ?? "", option?.primary)}
                       searchOptions={searchServices}
-                      placeholder="Serviço livre ou busque no catálogo..."
+                      placeholder={
+                        canManageCatalogServices
+                          ? "Serviço livre ou busque no catálogo..."
+                          : "Busque um serviço no catálogo..."
+                      }
                     />
                   </div>
-                  {!row.service_id && (
+                  {canManageCatalogServices && !row.service_id && (
                     <div className="min-w-0">
                       <FormField
                         label="Nome do serviço"

@@ -239,6 +239,7 @@ export interface ServiceOrderAttachment {
   file: string;
   file_url: string | null;
   description: string | null;
+  uploaded_by?: string | null;
   uploaded_by_name: string | null;
   created_at: string;
 }

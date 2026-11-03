@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from core.models import Workshop
 from core.serializers import WorkshopLogoSerializer, WorkshopSerializer
-from users.permissions import IsManagerOrAdmin
+from users.permissions import CanViewCashRegister, IsManagerOrAdmin
 from core.tenancy import tenant_of
 
 
@@ -139,7 +139,7 @@ class DashboardView(APIView):
 class CashRegisterView(APIView):
     """Resumo do caixa diário por forma de pagamento."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [CanViewCashRegister]
 
     def get(self, request):
         from django.db.models import Sum

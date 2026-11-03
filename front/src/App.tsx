@@ -59,7 +59,14 @@ function App() {
             }
           >
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/clientes" element={<ClientsPage />} />
+            <Route
+              path="/clientes"
+              element={
+                <ProtectedRoute roles={["ADMIN", "MANAGER", "ATTENDANT"]}>
+                  <ClientsPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/veiculos" element={<VehiclesPage />} />
             <Route path="/produtos" element={<ProductsPage />} />
             <Route path="/servicos" element={<ServicesPage />} />
@@ -73,10 +80,31 @@ function App() {
             />
             <Route path="/os" element={<ServiceOrdersPage />} />
             <Route path="/os/:id" element={<ServiceOrderDetailPage />} />
-            <Route path="/orcamento" element={<BudgetPage />} />
-            <Route path="/estoque" element={<StockPage />} />
+            <Route
+              path="/orcamento"
+              element={
+                <ProtectedRoute roles={["ADMIN", "MANAGER", "ATTENDANT"]}>
+                  <BudgetPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/estoque"
+              element={
+                <ProtectedRoute roles={["ADMIN", "MANAGER"]}>
+                  <StockPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/agenda" element={<AgendaPage />} />
-            <Route path="/caixa" element={<CashRegisterPage />} />
+            <Route
+              path="/caixa"
+              element={
+                <ProtectedRoute roles={["ADMIN", "MANAGER", "ATTENDANT"]}>
+                  <CashRegisterPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/relatorios"
               element={

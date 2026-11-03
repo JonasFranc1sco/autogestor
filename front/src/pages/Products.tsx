@@ -14,10 +14,13 @@ import {
 import { isInvalidPageError } from "@/services/pagination";
 import { formatCurrency } from "@/lib/format";
 import { extractApiErrorMessage } from "@/lib/errors";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function ProductsPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const canManageProducts = user?.role !== "MECHANIC";
   const [products, setProducts] = useState<Product[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -109,7 +112,7 @@ export default function ProductsPage() {
       searchPlaceholder="Buscar por nome, código de barras ou referência..."
       searchValue={search}
       onSearchChange={setSearch}
-      onAdd={openCreate}
+      onAdd={canManageProducts ? openCreate : undefined}
       addLabel="Novo Produto"
     >
       {lowStockCount > 0 && (
@@ -136,7 +139,7 @@ export default function ProductsPage() {
                   <th className="px-4 py-3 max-sm:hidden">Referência</th>
                   <th className="px-4 py-3">Preço</th>
                   <th className="px-4 py-3">Estoque</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
+                  {canManageProducts && <th className="px-4 py-3 text-right">Ações</th>}
                 </tr>
               </thead>
               <tbody>
@@ -164,28 +167,30 @@ export default function ProductsPage() {
                           {product.stock_quantity} un.
                         </span>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(product)}
-                            aria-label={`Editar ${product.name}`}
-                            title="Editar"
-                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                          >
-                            <IconPencil size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(product)}
-                            aria-label={`Remover ${product.name}`}
-                            title="Remover"
-                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <IconTrash size={16} />
-                          </button>
-                        </div>
-                      </td>
+                      {canManageProducts && (
+                        <td className="px-4 py-3">
+                          <div className="flex justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(product)}
+                              aria-label={`Editar ${product.name}`}
+                              title="Editar"
+                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                            >
+                              <IconPencil size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(product)}
+                              aria-label={`Remover ${product.name}`}
+                              title="Remover"
+                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              <IconTrash size={16} />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

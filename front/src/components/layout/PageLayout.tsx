@@ -8,8 +8,8 @@ interface PageLayoutProps {
   searchPlaceholder: string;
   searchValue: string;
   onSearchChange: (value: string) => void;
-  onAdd: () => void;
-  addLabel: string;
+  onAdd?: () => void;
+  addLabel?: string;
   children: ReactNode;
   loading?: boolean;
 }
@@ -42,10 +42,12 @@ export function PageLayout({
           />
         </div>
 
-        <Button onClick={onAdd} loading={loading} className="w-full sm:w-auto">
-          <IconPlus size={16} />
-          {addLabel}
-        </Button>
+        {onAdd && (
+          <Button onClick={onAdd} loading={loading} className="w-full sm:w-auto">
+            <IconPlus size={16} />
+            {addLabel}
+          </Button>
+        )}
       </div>
 
       {children}

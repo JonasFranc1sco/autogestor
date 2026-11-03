@@ -18,6 +18,7 @@ import { getEmployees } from "@/services/employee.service";
 import { isInvalidPageError } from "@/services/pagination";
 import { formatCurrency, tryParseDecimal } from "@/lib/format";
 import { extractApiErrorMessage, extractFieldErrors } from "@/lib/errors";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface FormValues {
   name: string;
@@ -38,6 +39,8 @@ const emptyForm: FormValues = {
 export default function ServicesPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const canManageServices = user?.role === "ADMIN" || user?.role === "MANAGER";
   const [services, setServices] = useState<Service[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -188,7 +191,7 @@ export default function ServicesPage() {
       searchPlaceholder="Buscar serviço..."
       searchValue={search}
       onSearchChange={setSearch}
-      onAdd={openCreate}
+      onAdd={canManageServices ? openCreate : undefined}
       addLabel="Novo Serviço"
     >
       <div className="rounded-2xl border border-border bg-surface">
@@ -208,7 +211,7 @@ export default function ServicesPage() {
                   <th className="px-4 py-3">Serviço</th>
                   <th className="px-4 py-3 max-md:hidden">Responsável</th>
                   <th className="px-4 py-3">Preço</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
+                  {canManageServices && <th className="px-4 py-3 text-right">Ações</th>}
                 </tr>
               </thead>
               <tbody>
@@ -224,28 +227,30 @@ export default function ServicesPage() {
                       {service.employee?.name ?? "—"}
                     </td>
                     <td className="px-4 py-3">{formatCurrency(service.sale_price)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(service)}
-                          aria-label={`Editar ${service.name}`}
-                          title="Editar"
-                          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                        >
-                          <IconPencil size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(service)}
-                          aria-label={`Remover ${service.name}`}
-                          title="Remover"
-                          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <IconTrash size={16} />
-                        </button>
-                      </div>
-                    </td>
+                    {canManageServices && (
+                      <td className="px-4 py-3">
+                        <div className="flex justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEdit(service)}
+                            aria-label={`Editar ${service.name}`}
+                            title="Editar"
+                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                          >
+                            <IconPencil size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(service)}
+                            aria-label={`Remover ${service.name}`}
+                            title="Remover"
+                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <IconTrash size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

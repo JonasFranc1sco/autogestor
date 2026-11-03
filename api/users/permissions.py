@@ -102,7 +102,9 @@ class CanManageServiceOrders(BasePermission):
     Criação: atendimento e gestão (mecânico não cria OS com preços).
     Atualização: gestão, atendimento e mecânico (o ViewSet restringe os
     campos que o mecânico pode alterar).
-    Exclusão: apenas admin/gerente.
+    Anexos: envio permitido para todos os papéis; remoção permitida para
+    gestão/atendimento e para o próprio mecânico autor do anexo.
+    Exclusão de OS / estorno de pagamento: apenas admin/gerente.
     """
 
     def has_permission(self, request, view): # type: ignore
@@ -112,16 +114,30 @@ class CanManageServiceOrders(BasePermission):
         if request.method in SAFE_METHODS:
             return True
 
+        action = getattr(view, "action", None)
+
         if request.method == "POST":
-            # Transição de status é permitida ao mecânico; criação de OS não.
-            if getattr(view, "action", None) == "change_status":
+            # Transição de status e upload de anexos são permitidos ao mecânico; criação de OS e pagamentos não.
+            if action in ("change_status", "attachments"):
                 return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT, Role.MECHANIC]
             return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]
 
         if request.method == "DELETE":
+            if action == "delete_attachment":
+                return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT, Role.MECHANIC]
             return request.user.role in [Role.ADMIN, Role.MANAGER]
 
         return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT, Role.MECHANIC]
+
+
+class CanViewCashRegister(BasePermission):
+    """Caixa diário: visualização permitida para administração, gerência e atendimento."""
+
+    def has_permission(self, request, view): # type: ignore
+        return (
+            request.user.is_authenticated
+            and request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]
+        )
 
 
 class CanManageStock(BasePermission):
