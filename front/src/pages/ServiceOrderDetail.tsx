@@ -222,6 +222,12 @@ export default function ServiceOrderDetailPage() {
     0,
   );
 
+  function openPaymentDialog(defaultAmount = "") {
+    setPaymentMethod("CASH");
+    setPaymentAmount(defaultAmount);
+    setPaymentDialogOpen(true);
+  }
+
   async function handleStatusChange(status: ServiceOrderStatus) {
     if (!order) return;
     setSaving(true);
@@ -229,6 +235,18 @@ export default function ServiceOrderDetailPage() {
       const updated = await changeServiceOrderStatus(order.id, status);
       setOrder(updated);
       toast.success(`Status atualizado para "${STATUS_LABELS[status]}".`);
+
+      if (status === "DONE" && !isMechanic) {
+        const hasNoPayments = (updated.payments ?? []).length === 0;
+        const remainingBalance = parseDecimalValue(String(updated.balance ?? updated.total_price));
+        const totalOrderPrice = parseDecimalValue(String(updated.total_price));
+
+        // Abre o modal se nenhum pagamento foi registrado (ou se ainda houver saldo a receber)
+        if ((hasNoPayments && totalOrderPrice > 0) || remainingBalance > 0) {
+          openPaymentDialog("");
+          toast.info("Registre a forma de pagamento e o valor recebido para esta OS.");
+        }
+      }
     } catch (error) {
       toast.error(extractApiErrorMessage(error, "Não foi possível alterar o status."));
     } finally {
@@ -371,68 +389,81 @@ export default function ServiceOrderDetailPage() {
 
   return (
     <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate("/os")}
-            aria-label="Voltar para ordens de serviço"
-            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <IconArrowLeft size={18} />
-          </button>
-          <div>
-            <h1 className="text-xl font-semibold">OS #{order.number}</h1>
-            <p className="text-sm text-muted-foreground">
-              Aberta em {formatDateTime(order.opened_at ?? order.created_at)}
-            </p>
+      <div className="mx-auto max-w-5xl rounded-2xl border border-border bg-surface shadow-sm">
+        {/* 1. CABEÇALHO DA FICHA DA OS */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate("/os")}
+              aria-label="Voltar para ordens de serviço"
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <IconArrowLeft size={18} />
+            </button>
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-xl font-semibold">OS #{order.number}</h1>
+                <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusClasses[order.status]}`}>
+                  {STATUS_LABELS[order.status]}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Aberta em {formatDateTime(order.opened_at ?? order.created_at)}
+                {order.closed_at ? ` · Encerrada em ${formatDateTime(order.closed_at)}` : ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/os/${order.id}/imprimir`}
+              className="inline-flex items-center gap-2 rounded-lg border border-border px-3.5 py-2 text-sm font-medium transition-colors hover:bg-muted"
+            >
+              <IconPrinter size={16} /> Imprimir
+            </Link>
+
+            {!editing && canEdit && order.status !== "DONE" && order.status !== "CANCELLED" && (
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <IconPencil size={16} /> Editar
+              </Button>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`rounded-full px-3 py-1.5 text-sm font-medium ${statusClasses[order.status]}`}>
-            {STATUS_LABELS[order.status]}
-          </span>
+        {/* 2. IDENTIFICAÇÃO: CLIENTE, VEÍCULO E DADOS DO ATENDIMENTO */}
+        <section className="grid grid-cols-1 divide-y divide-border border-b border-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+          <div className="p-5 sm:px-6">
+            <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Cliente
+            </h2>
+            <p className="font-medium">{order.client.name}</p>
+            <p className="text-sm text-muted-foreground">
+              {order.client.document ? maskCpfCnpj(order.client.document) : "Sem documento"}
+            </p>
+            {order.client.phone && (
+              <p className="text-xs text-muted-foreground">{order.client.phone}</p>
+            )}
+          </div>
 
-          <Link
-            to={`/os/${order.id}/imprimir`}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
-          >
-            <IconPrinter size={16} /> Imprimir
-          </Link>
+          <div className="p-5 sm:px-6">
+            <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Veículo
+            </h2>
+            <p className="font-medium">
+              {order.vehicle.brand} {order.vehicle.model}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {order.vehicle.license_plate ?? "Sem placa"} ·{" "}
+              {order.vehicle.mileage ? `${order.vehicle.mileage} km` : "Sem quilometragem"}
+            </p>
+          </div>
 
-          {!editing && canEdit && order.status !== "DONE" && order.status !== "CANCELLED" && (
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              <IconPencil size={16} /> Editar
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <section className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Cliente</h2>
-          <p className="font-medium">{order.client.name}</p>
-          <p className="text-sm text-muted-foreground">{order.client.document ? maskCpfCnpj(order.client.document) : "Sem documento"}</p>
-        </div>
-
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Veículo</h2>
-          <p className="font-medium">
-            {order.vehicle.brand} {order.vehicle.model}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {order.vehicle.license_plate ?? "Sem placa"}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {order.vehicle.mileage ? `${order.vehicle.mileage} km` : "Sem quilometragem"}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Dados do Atendimento</h2>
-          {editing && canEditItems ? (
-            <div className="mb-2">
+          <div className="p-5 sm:px-6">
+            <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Dados do Atendimento
+            </h2>
+            {editing && canEditItems ? (
               <FormField
                 label="Quilometragem (km)"
                 type="number"
@@ -441,554 +472,571 @@ export default function ServiceOrderDetailPage() {
                 onChange={(e) => setOdometer(e.target.value)}
                 placeholder="Ex.: 120000"
               />
-            </div>
-          ) : (
-            <>
-              <p className="font-medium">
-                {order.odometer != null ? `${order.odometer} km` : "Hodômetro não informado"}
-              </p>
-              {order.closed_at && (
-                <p className="text-sm text-muted-foreground">
-                  Encerrada em {formatDateTime(order.closed_at)}
+            ) : (
+              <>
+                <p className="font-medium">
+                  {order.odometer != null ? `${order.odometer} km` : "Hodômetro não informado"}
                 </p>
-              )}
-            </>
-          )}
-        </div>
-      </section>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">Descrição:</span>{" "}
+                  {order.description || "—"}
+                </p>
+              </>
+            )}
+          </div>
+        </section>
 
-      <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-semibold">Serviços</h2>
-          {editing && canEditItems && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setServiceRows((rows) => [
-                  ...rows,
-                  { key: ++rowKey, service_id: "", service_name: "", mechanic_id: "", price: "", discount: "" },
-                ])
-              }
-            >
-              <IconPlus size={14} /> Adicionar
-            </Button>
-          )}
-        </div>
+        {/* 3. ITENS DA OS: SERVIÇOS E PEÇAS */}
+        <section className="border-b border-border p-5 sm:px-6">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-semibold">Serviços</h2>
+            {editing && canEditItems && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setServiceRows((rows) => [
+                    ...rows,
+                    { key: ++rowKey, service_id: "", service_name: "", mechanic_id: "", price: "", discount: "" },
+                  ])
+                }
+              >
+                <IconPlus size={14} /> Adicionar
+              </Button>
+            )}
+          </div>
 
-        {(editing && canEditItems ? serviceRows.length : (order.services ?? []).length) === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhum serviço registrado.</p>
-        ) : editing && canEditItems ? (
-          <div className="space-y-3">
-            {serviceRows.map((row) => (
-              <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg border border-border/50 p-3 sm:grid-cols-12">
-                <div className="sm:col-span-4">
-                  <SearchableSelect
-                    label="Catálogo"
-                    optional={canManageCatalogServices}
-                    value={row.service_id || null}
-                    initialLabel={row.label ?? null}
-                    onChange={(id, option) => {
-                      const service = id ? serviceCache.current.get(id) : undefined;
-                      setServiceRows((rows) =>
-                        rows.map((item) =>
-                          item.key === row.key
-                            ? {
-                                ...item,
-                                service_id: id ?? "",
-                                service_name: "",
-                                label: option?.primary ?? "",
-                                price: service ? service.sale_price : item.price,
-                              }
-                            : item,
-                        ),
-                      );
-                    }}
-                    searchOptions={searchServices}
-                    placeholder={
-                      canManageCatalogServices
-                        ? "Serviço livre ou busque no catálogo..."
-                        : "Busque um serviço no catálogo..."
-                    }
-                  />
-                </div>
-                {canManageCatalogServices && !row.service_id && (
+          {(editing && canEditItems ? serviceRows.length : (order.services ?? []).length) === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum serviço registrado.</p>
+          ) : editing && canEditItems ? (
+            <div className="space-y-3">
+              {serviceRows.map((row) => (
+                <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg border border-border/50 p-3 sm:grid-cols-12">
                   <div className="sm:col-span-4">
+                    <SearchableSelect
+                      label="Catálogo"
+                      optional={canManageCatalogServices}
+                      value={row.service_id || null}
+                      initialLabel={row.label ?? null}
+                      onChange={(id, option) => {
+                        const service = id ? serviceCache.current.get(id) : undefined;
+                        setServiceRows((rows) =>
+                          rows.map((item) =>
+                            item.key === row.key
+                              ? {
+                                  ...item,
+                                  service_id: id ?? "",
+                                  service_name: "",
+                                  label: option?.primary ?? "",
+                                  price: service ? service.sale_price : item.price,
+                                }
+                              : item,
+                          ),
+                        );
+                      }}
+                      searchOptions={searchServices}
+                      placeholder={
+                        canManageCatalogServices
+                          ? "Serviço livre ou busque no catálogo..."
+                          : "Busque um serviço no catálogo..."
+                      }
+                    />
+                  </div>
+                  {canManageCatalogServices && !row.service_id && (
+                    <div className="sm:col-span-4">
+                      <FormField
+                        label="Nome do serviço"
+                        value={row.service_name}
+                        onChange={(e) =>
+                          setServiceRows((rows) =>
+                            rows.map((item) =>
+                              item.key === row.key ? { ...item, service_name: e.target.value } : item,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                  )}
+                  <div className={row.service_id || !canManageCatalogServices ? "sm:col-span-3" : "sm:col-span-4"}>
+                    <SearchableSelect
+                      label="Mecânico"
+                      optional
+                      value={row.mechanic_id || null}
+                      initialLabel={row.mechanic_label || null}
+                      onChange={(id, option) =>
+                        setServiceRows((rows) =>
+                          rows.map((item) =>
+                            item.key === row.key
+                              ? { ...item, mechanic_id: id ?? "", mechanic_label: option?.primary ?? "" }
+                              : item,
+                          ),
+                        )
+                      }
+                      searchOptions={searchMechanics}
+                      placeholder="Selecione o mecânico..."
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
                     <FormField
-                      label="Nome do serviço"
-                      value={row.service_name}
+                      label="Preço (R$)"
+                      value={row.price}
+                      inputMode="decimal"
                       onChange={(e) =>
                         setServiceRows((rows) =>
                           rows.map((item) =>
-                            item.key === row.key ? { ...item, service_name: e.target.value } : item,
+                            item.key === row.key ? { ...item, price: e.target.value } : item,
                           ),
                         )
                       }
                     />
                   </div>
-                )}
-                <div className={row.service_id || !canManageCatalogServices ? "sm:col-span-3" : "sm:col-span-4"}>
-                  <SearchableSelect
-                    label="Mecânico"
-                    optional
-                    value={row.mechanic_id || null}
-                    initialLabel={row.mechanic_label || null}
-                    onChange={(id, option) =>
-                      setServiceRows((rows) =>
-                        rows.map((item) =>
-                          item.key === row.key
-                            ? { ...item, mechanic_id: id ?? "", mechanic_label: option?.primary ?? "" }
-                            : item,
-                        ),
-                      )
-                    }
-                    searchOptions={searchMechanics}
-                    placeholder="Selecione o mecânico..."
-                  />
+                  <div className="sm:col-span-2">
+                    <FormField
+                      label="Desconto (R$)"
+                      value={row.discount}
+                      inputMode="decimal"
+                      onChange={(e) =>
+                        setServiceRows((rows) =>
+                          rows.map((item) =>
+                            item.key === row.key ? { ...item, discount: e.target.value } : item,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="flex items-end sm:col-span-1">
+                    <button
+                      type="button"
+                      onClick={() => setServiceRows((rows) => rows.filter((item) => item.key !== row.key))}
+                      aria-label="Remover serviço"
+                      className="mb-1 rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <IconTrash size={16} />
+                    </button>
+                  </div>
                 </div>
-                <div className="sm:col-span-2">
-                  <FormField
-                    label="Preço (R$)"
-                    value={row.price}
-                    inputMode="decimal"
-                    onChange={(e) =>
-                      setServiceRows((rows) =>
-                        rows.map((item) =>
-                          item.key === row.key ? { ...item, price: e.target.value } : item,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <FormField
-                    label="Desconto (R$)"
-                    value={row.discount}
-                    inputMode="decimal"
-                    onChange={(e) =>
-                      setServiceRows((rows) =>
-                        rows.map((item) =>
-                          item.key === row.key ? { ...item, discount: e.target.value } : item,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="flex items-end sm:col-span-1">
-                  <button
-                    type="button"
-                    onClick={() => setServiceRows((rows) => rows.filter((item) => item.key !== row.key))}
-                    aria-label="Remover serviço"
-                    className="mb-1 rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <IconTrash size={16} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                <th className="py-2">Serviço</th>
-                <th className="py-2">Mecânico</th>
-                <th className="py-2 text-right">Preço</th>
-                <th className="py-2 text-right">Desconto</th>
-                <th className="py-2 text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(order.services ?? []).map((item) => (
-                <tr key={item.id} className="border-b border-border/50 last:border-0">
-                  <td className="py-2">{item.service?.name ?? "Serviço"}</td>
-                  <td className="py-2 text-muted-foreground">{item.mechanic?.name ?? "—"}</td>
-                  <td className="py-2 text-right">{formatCurrency(item.price)}</td>
-                  <td className="py-2 text-right">{formatCurrency(item.discount ?? 0)}</td>
-                  <td className="py-2 text-right font-medium">{formatCurrency(item.total_price ?? 0)}</td>
-                </tr>
               ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-semibold">Peças</h2>
-          {editing && canEditItems && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setProductRows((rows) => [
-                  ...rows,
-                  { key: ++rowKey, product_id: "", seller_id: "", quantity: "1", price: "", discount: "" },
-                ])
-              }
-            >
-              <IconPlus size={14} /> Adicionar
-            </Button>
-          )}
-        </div>
-
-        {(editing && canEditItems ? productRows.length : (order.products ?? []).length) === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhuma peça registrada.</p>
-        ) : editing && canEditItems ? (
-          <div className="space-y-3">
-            {productRows.map((row) => (
-              <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg border border-border/50 p-3 sm:grid-cols-12">
-                <div className="sm:col-span-3">
-                  <SearchableSelect
-                    label="Produto"
-                    value={row.product_id || null}
-                    initialLabel={row.label ?? null}
-                    onChange={(id, option) => {
-                      const product = id ? productCache.current.get(id) : undefined;
-                      setProductRows((rows) =>
-                        rows.map((item) =>
-                          item.key === row.key
-                            ? {
-                                ...item,
-                                product_id: id ?? "",
-                                label: option?.primary ?? "",
-                                price: product ? product.sale_price : item.price,
-                              }
-                            : item,
-                        ),
-                      );
-                    }}
-                    searchOptions={searchProducts}
-                    placeholder="Digite o nome ou código do produto..."
-                    createLabel="Novo produto"
-                    onCreate={() => {
-                      setProductDialogRowKey(row.key);
-                      setProductDialogOpen(true);
-                    }}
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <SearchableSelect
-                    label="Vendedor (Atendente)"
-                    optional
-                    value={row.seller_id || null}
-                    initialLabel={row.seller_label || null}
-                    onChange={(id, option) =>
-                      setProductRows((rows) =>
-                        rows.map((item) =>
-                          item.key === row.key
-                            ? { ...item, seller_id: id ?? "", seller_label: option?.primary ?? "" }
-                            : item,
-                        ),
-                      )
-                    }
-                    searchOptions={searchUsers}
-                    placeholder="Selecione o vendedor..."
-                  />
-                </div>
-                <div className="sm:col-span-1">
-                  <FormField
-                    label="Qtd."
-                    type="number"
-                    min={1}
-                    value={row.quantity}
-                    onChange={(e) =>
-                      setProductRows((rows) =>
-                        rows.map((item) =>
-                          item.key === row.key ? { ...item, quantity: e.target.value } : item,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <FormField
-                    label="Preço (R$)"
-                    value={row.price}
-                    inputMode="decimal"
-                    onChange={(e) =>
-                      setProductRows((rows) =>
-                        rows.map((item) =>
-                          item.key === row.key ? { ...item, price: e.target.value } : item,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <FormField
-                    label="Desconto (R$)"
-                    value={row.discount}
-                    inputMode="decimal"
-                    onChange={(e) =>
-                      setProductRows((rows) =>
-                        rows.map((item) =>
-                          item.key === row.key ? { ...item, discount: e.target.value } : item,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <div className="flex items-end sm:col-span-1">
-                  <button
-                    type="button"
-                    onClick={() => setProductRows((rows) => rows.filter((item) => item.key !== row.key))}
-                    aria-label="Remover peça"
-                    className="mb-1 rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <IconTrash size={16} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                <th className="py-2">Produto</th>
-                <th className="py-2">Vendedor</th>
-                <th className="py-2 text-right">Qtd.</th>
-                <th className="py-2 text-right">Preço</th>
-                <th className="py-2 text-right">Desconto</th>
-                <th className="py-2 text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(order.products ?? []).map((item) => (
-                <tr key={item.id} className="border-b border-border/50 last:border-0">
-                  <td className="py-2">{item.product?.name ?? "Produto"}</td>
-                  <td className="py-2 text-muted-foreground">{item.seller?.full_name ?? "—"}</td>
-                  <td className="py-2 text-right">{item.quantity}</td>
-                  <td className="py-2 text-right">{formatCurrency(item.price)}</td>
-                  <td className="py-2 text-right">{formatCurrency(item.discount ?? 0)}</td>
-                  <td className="py-2 text-right font-medium">{formatCurrency(item.total_price ?? 0)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="mb-2 font-semibold">Observações internas</h2>
-          {editing ? (
-            <FormTextarea
-              label=""
-              value={observations}
-              onChange={(e) => setObservations(e.target.value)}
-              placeholder="Observações internas"
-            />
+            </div>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              {order.observations || "Sem observações."}
-            </p>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="mb-3 font-semibold">Resumo financeiro</h2>
-          {editing && canEditItems ? (
-            <>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Serviços</span>
-                <span>{formatCurrency(servicesTotal)}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Peças</span>
-                <span>{formatCurrency(productsTotal)}</span>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Descrição</span>
-                <span>{order.description || "—"}</span>
-              </div>
-            </>
-          )}
-          <div className="mt-2 flex justify-between border-t border-border pt-2 font-semibold">
-            <span>Total</span>
-            <span>{formatCurrency(editing && canEditItems ? servicesTotal + productsTotal : order.total_price)}</span>
-          </div>
-        </div>
-      </section>
-
-
-      <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-semibold">
-            <IconCash size={18} /> Pagamentos
-          </h2>
-          {!isMechanic && order.status !== "CANCELLED" && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setPaymentDialogOpen(true)}>
-              Registrar pagamento
-            </Button>
-          )}
-        </div>
-
-        {(order.payments ?? []).length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhum pagamento registrado.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                <th className="py-2">Data</th>
-                <th className="py-2">Forma</th>
-                <th className="py-2">Registrado por</th>
-                <th className="py-2 text-right">Valor</th>
-                <th className="py-2 print:hidden" />
-              </tr>
-            </thead>
-            <tbody>
-              {(order.payments ?? []).map((payment) => (
-                <tr key={payment.id} className="border-b border-border/50 last:border-0">
-                  <td className="py-2">{formatDateTime(payment.paid_at)}</td>
-                  <td className="py-2">{PAYMENT_METHOD_LABELS[payment.method]}</td>
-                  <td className="py-2 text-muted-foreground">{payment.created_by_name ?? "—"}</td>
-                  <td className="py-2 text-right font-medium">{formatCurrency(payment.amount)}</td>
-                  <td className="py-2 text-right print:hidden">
-                    {(user?.role === "ADMIN" || user?.role === "MANAGER") && (
-                      <button
-                        type="button"
-                        onClick={() => void handleRefund(payment.id)}
-                        className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        aria-label="Estornar pagamento"
-                        title="Estornar"
-                      >
-                        <IconTrash size={16} />
-                      </button>
-                    )}
-                  </td>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                  <th className="py-2">Serviço</th>
+                  <th className="py-2">Mecânico</th>
+                  <th className="py-2 text-right">Preço</th>
+                  <th className="py-2 text-right">Desconto</th>
+                  <th className="py-2 text-right">Total</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-        <div className="mt-4 flex flex-wrap gap-6 text-sm">
-          <div>
-            <p className="text-muted-foreground">Total da OS</p>
-            <p className="font-semibold">{formatCurrency(order.total_price)}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Pago</p>
-            <p className="font-semibold">{formatCurrency(order.paid_total ?? 0)}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Saldo</p>
-            <p className="font-semibold">{formatCurrency(order.balance ?? order.total_price)}</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-semibold">
-            <IconPaperclip size={18} /> Anexos
-          </h2>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted">
-            <IconUpload size={16} />
-            {uploading ? "Enviando..." : "Enviar anexo"}
-            <input
-              type="file"
-              className="hidden"
-              accept="image/*,.pdf"
-              disabled={uploading}
-              onChange={(e) => {
-                void handleUpload(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </label>
-        </div>
-
-        {attachments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhum anexo enviado.</p>
-        ) : (
-          <ul className="space-y-2">
-            {attachments.map((attachment) => (
-              <li key={attachment.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/50 px-3 py-2 text-sm">
-                <div className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => void handleOpenAttachment(attachment)}
-                    className="font-medium text-primary hover:underline text-left"
-                  >
-                    {attachment.description ?? "Anexo"}
-                  </button>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDateTime(attachment.created_at)}
-                    {attachment.uploaded_by_name ? ` · ${attachment.uploaded_by_name}` : ""}
-                  </p>
-                </div>
-                {(!isMechanic || (attachment.uploaded_by && attachment.uploaded_by === user?.id)) && (
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteAttachment(attachment.id)}
-                    aria-label="Remover anexo"
-                    title="Remover"
-                    className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <IconTrash size={16} />
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {(order.events ?? []).length > 0 && (
-        <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
-          <h2 className="mb-4 font-semibold">Histórico</h2>
-          <ol className="space-y-3">
-            {(order.events ?? []).map((event) => (
-              <li key={event.id} className="flex items-start gap-3 text-sm">
-                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                <div>
-                  <p>{event.description}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDateTime(event.created_at)}
-                    {event.created_by_name ? ` · ${event.created_by_name}` : ""}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
+              </thead>
+              <tbody>
+                {(order.services ?? []).map((item) => (
+                  <tr key={item.id} className="border-b border-border/50 last:border-0">
+                    <td className="py-2">{item.service?.name ?? "Serviço"}</td>
+                    <td className="py-2 text-muted-foreground">{item.mechanic?.name ?? "—"}</td>
+                    <td className="py-2 text-right">{formatCurrency(item.price)}</td>
+                    <td className="py-2 text-right">{formatCurrency(item.discount ?? 0)}</td>
+                    <td className="py-2 text-right font-medium">{formatCurrency(item.total_price ?? 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </section>
-      )}
 
-      <div className="flex flex-wrap justify-end gap-2">
-        {editing ? (
-          <>
-            <Button variant="outline" onClick={() => void load().then(() => setEditing(false))}>
-              {isMechanic ? "Cancelar" : "Cancelar edição"}
-            </Button>
-            <Button onClick={() => void handleSaveEdits()} loading={saving}>
-              <IconDeviceFloppy size={16} /> Salvar alterações
-            </Button>
-          </>
-        ) : (
-          transitions.map((status) => (
-            <Button
-              key={status}
-              variant={status === "CANCELLED" ? "destructive" : "default"}
-              loading={saving}
-              onClick={() => {
-                if (status === "CANCELLED") {
-                  setCancelOpen(true);
-                } else {
-                  void handleStatusChange(status);
+        <section className="border-b border-border p-5 sm:px-6">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-semibold">Peças</h2>
+            {editing && canEditItems && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setProductRows((rows) => [
+                    ...rows,
+                    { key: ++rowKey, product_id: "", seller_id: "", quantity: "1", price: "", discount: "" },
+                  ])
                 }
-              }}
-            >
-              {transitionLabels[status] ?? STATUS_LABELS[status]}
-            </Button>
-          ))
+              >
+                <IconPlus size={14} /> Adicionar
+              </Button>
+            )}
+          </div>
+
+          {(editing && canEditItems ? productRows.length : (order.products ?? []).length) === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhuma peça registrada.</p>
+          ) : editing && canEditItems ? (
+            <div className="space-y-3">
+              {productRows.map((row) => (
+                <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg border border-border/50 p-3 sm:grid-cols-12">
+                  <div className="sm:col-span-3">
+                    <SearchableSelect
+                      label="Produto"
+                      value={row.product_id || null}
+                      initialLabel={row.label ?? null}
+                      onChange={(id, option) => {
+                        const product = id ? productCache.current.get(id) : undefined;
+                        setProductRows((rows) =>
+                          rows.map((item) =>
+                            item.key === row.key
+                              ? {
+                                  ...item,
+                                  product_id: id ?? "",
+                                  label: option?.primary ?? "",
+                                  price: product ? product.sale_price : item.price,
+                                }
+                              : item,
+                          ),
+                        );
+                      }}
+                      searchOptions={searchProducts}
+                      placeholder="Digite o nome ou código do produto..."
+                      createLabel="Novo produto"
+                      onCreate={() => {
+                        setProductDialogRowKey(row.key);
+                        setProductDialogOpen(true);
+                      }}
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <SearchableSelect
+                      label="Vendedor (Atendente)"
+                      optional
+                      value={row.seller_id || null}
+                      initialLabel={row.seller_label || null}
+                      onChange={(id, option) =>
+                        setProductRows((rows) =>
+                          rows.map((item) =>
+                            item.key === row.key
+                              ? { ...item, seller_id: id ?? "", seller_label: option?.primary ?? "" }
+                              : item,
+                          ),
+                        )
+                      }
+                      searchOptions={searchUsers}
+                      placeholder="Selecione o vendedor..."
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <FormField
+                      label="Qtd."
+                      type="number"
+                      min={1}
+                      value={row.quantity}
+                      onChange={(e) =>
+                        setProductRows((rows) =>
+                          rows.map((item) =>
+                            item.key === row.key ? { ...item, quantity: e.target.value } : item,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <FormField
+                      label="Preço (R$)"
+                      value={row.price}
+                      inputMode="decimal"
+                      onChange={(e) =>
+                        setProductRows((rows) =>
+                          rows.map((item) =>
+                            item.key === row.key ? { ...item, price: e.target.value } : item,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <FormField
+                      label="Desconto (R$)"
+                      value={row.discount}
+                      inputMode="decimal"
+                      onChange={(e) =>
+                        setProductRows((rows) =>
+                          rows.map((item) =>
+                            item.key === row.key ? { ...item, discount: e.target.value } : item,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="flex items-end sm:col-span-1">
+                    <button
+                      type="button"
+                      onClick={() => setProductRows((rows) => rows.filter((item) => item.key !== row.key))}
+                      aria-label="Remover peça"
+                      className="mb-1 rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <IconTrash size={16} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                  <th className="py-2">Produto</th>
+                  <th className="py-2">Vendedor</th>
+                  <th className="py-2 text-right">Qtd.</th>
+                  <th className="py-2 text-right">Preço</th>
+                  <th className="py-2 text-right">Desconto</th>
+                  <th className="py-2 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(order.products ?? []).map((item) => (
+                  <tr key={item.id} className="border-b border-border/50 last:border-0">
+                    <td className="py-2">{item.product?.name ?? "Produto"}</td>
+                    <td className="py-2 text-muted-foreground">{item.seller?.full_name ?? "—"}</td>
+                    <td className="py-2 text-right">{item.quantity}</td>
+                    <td className="py-2 text-right">{formatCurrency(item.price)}</td>
+                    <td className="py-2 text-right">{formatCurrency(item.discount ?? 0)}</td>
+                    <td className="py-2 text-right font-medium">{formatCurrency(item.total_price ?? 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        {/* 4. FINANCEIRO UNIFICADO: PAGAMENTOS (ESQUERDA) + RESUMO (DIREITA) */}
+        <section className="grid grid-cols-1 divide-y divide-border border-b border-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+          <div className="p-5 sm:px-6 lg:col-span-7">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="flex items-center gap-2 font-semibold">
+                <IconCash size={18} /> Pagamentos
+              </h2>
+              {!isMechanic && order.status !== "CANCELLED" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openPaymentDialog("")}
+                >
+                  Registrar pagamento
+                </Button>
+              )}
+            </div>
+
+            {(order.payments ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhum pagamento registrado.</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="py-2">Data</th>
+                    <th className="py-2">Forma</th>
+                    <th className="py-2">Registrado por</th>
+                    <th className="py-2 text-right">Valor</th>
+                    <th className="py-2 print:hidden" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(order.payments ?? []).map((payment) => (
+                    <tr key={payment.id} className="border-b border-border/50 last:border-0">
+                      <td className="py-2">{formatDateTime(payment.paid_at)}</td>
+                      <td className="py-2">{PAYMENT_METHOD_LABELS[payment.method]}</td>
+                      <td className="py-2 text-muted-foreground">{payment.created_by_name ?? "—"}</td>
+                      <td className="py-2 text-right font-medium">{formatCurrency(payment.amount)}</td>
+                      <td className="py-2 text-right print:hidden">
+                        {(user?.role === "ADMIN" || user?.role === "MANAGER") && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRefund(payment.id)}
+                            className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            aria-label="Estornar pagamento"
+                            title="Estornar"
+                          >
+                            <IconTrash size={16} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          <div className="flex flex-col justify-between bg-muted/10 p-5 sm:px-6 lg:col-span-5">
+            <div>
+              <h2 className="mb-3 font-semibold">Resumo financeiro</h2>
+              <div className="space-y-1.5 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Serviços</span>
+                  <span>
+                    {formatCurrency(
+                      editing && canEditItems
+                        ? servicesTotal
+                        : (order.services ?? []).reduce((s, i) => s + Number(i.total_price ?? 0), 0),
+                    )}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Peças</span>
+                  <span>
+                    {formatCurrency(
+                      editing && canEditItems
+                        ? productsTotal
+                        : (order.products ?? []).reduce((s, i) => s + Number(i.total_price ?? 0), 0),
+                    )}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-border pt-2 font-semibold">
+                  <span>Total da OS</span>
+                  <span>
+                    {formatCurrency(
+                      editing && canEditItems ? servicesTotal + productsTotal : order.total_price,
+                    )}
+                  </span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Pago</span>
+                  <span>{formatCurrency(order.paid_total ?? 0)}</span>
+                </div>
+                <div className="flex justify-between border-t border-border pt-2 font-semibold">
+                  <span>Saldo</span>
+                  <span>{formatCurrency(order.balance ?? order.total_price)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. OBSERVAÇÕES, ANEXOS E HISTÓRICO LADO A LADO */}
+        <section className="grid grid-cols-1 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <div className="divide-y divide-border">
+            <div className="p-5 sm:px-6">
+              <h2 className="mb-2 font-semibold">Observações internas</h2>
+              {editing ? (
+                <FormTextarea
+                  label=""
+                  value={observations}
+                  onChange={(e) => setObservations(e.target.value)}
+                  placeholder="Observações internas"
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {order.observations || "Sem observações."}
+                </p>
+              )}
+            </div>
+
+            <div className="p-5 sm:px-6">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 font-semibold">
+                  <IconPaperclip size={18} /> Anexos
+                </h2>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted">
+                  <IconUpload size={16} />
+                  {uploading ? "Enviando..." : "Enviar anexo"}
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept="image/*,.pdf"
+                    disabled={uploading}
+                    onChange={(e) => {
+                      void handleUpload(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+
+              {attachments.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhum anexo enviado.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {attachments.map((attachment) => (
+                    <li key={attachment.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/50 px-3 py-2 text-sm">
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenAttachment(attachment)}
+                          className="font-medium text-primary hover:underline text-left"
+                        >
+                          {attachment.description ?? "Anexo"}
+                        </button>
+                        <p className="text-xs text-muted-foreground">
+                          {formatDateTime(attachment.created_at)}
+                          {attachment.uploaded_by_name ? ` · ${attachment.uploaded_by_name}` : ""}
+                        </p>
+                      </div>
+                      {(!isMechanic || (attachment.uploaded_by && attachment.uploaded_by === user?.id)) && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteAttachment(attachment.id)}
+                          aria-label="Remover anexo"
+                          title="Remover"
+                          className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <IconTrash size={16} />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          <div className="p-5 sm:px-6">
+            <h2 className="mb-4 font-semibold">Histórico</h2>
+            {(order.events ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhum evento registrado.</p>
+            ) : (
+              <ol className="space-y-3">
+                {(order.events ?? []).map((event) => (
+                  <li key={event.id} className="flex items-start gap-3 text-sm">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                    <div>
+                      <p>{event.description}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatDateTime(event.created_at)}
+                        {event.created_by_name ? ` · ${event.created_by_name}` : ""}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </section>
+
+        {/* 6. RODAPÉ INTEGRADO DE AÇÕES / TRANSIÇÕES DE STATUS */}
+        {(editing || transitions.length > 0) && (
+          <div className="flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-border bg-muted/20 px-6 py-4">
+            {editing ? (
+              <>
+                <Button variant="outline" onClick={() => void load().then(() => setEditing(false))}>
+                  {isMechanic ? "Cancelar" : "Cancelar edição"}
+                </Button>
+                <Button onClick={() => void handleSaveEdits()} loading={saving}>
+                  <IconDeviceFloppy size={16} /> Salvar alterações
+                </Button>
+              </>
+            ) : (
+              transitions.map((status) => (
+                <Button
+                  key={status}
+                  variant={status === "CANCELLED" ? "destructive" : "default"}
+                  loading={saving}
+                  onClick={() => {
+                    if (status === "CANCELLED") {
+                      setCancelOpen(true);
+                    } else {
+                      void handleStatusChange(status);
+                    }
+                  }}
+                >
+                  {transitionLabels[status] ?? STATUS_LABELS[status]}
+                </Button>
+              ))
+            )}
+          </div>
         )}
       </div>
 
@@ -1002,6 +1050,13 @@ export default function ServiceOrderDetailPage() {
         maxWidth="max-w-md"
       >
         <div className="grid grid-cols-1 gap-4">
+          <div className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm">
+            <span className="text-muted-foreground">Saldo a receber da OS:</span>
+            <span className="font-semibold">
+              {formatCurrency(order.balance ?? order.total_price)}
+            </span>
+          </div>
+
           <FormSelect
             label="Forma de pagamento"
             value={paymentMethod}
