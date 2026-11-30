@@ -1,9 +1,19 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { IconLoader2, IconBuilding, IconUpload, IconTrash, IconPhoto } from "@tabler/icons-react";
+import {
+  IconLoader2,
+  IconBuilding,
+  IconUpload,
+  IconTrash,
+  IconPhoto,
+  IconCreditCard,
+  IconQrcode,
+} from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form";
 import { AddressForm, emptyAddress, validateAddress, type AddressFormValues } from "@/components/layout/AddressForm";
+import { PaymentMachinesSettings } from "@/components/settings/PaymentMachinesSettings";
+import { PixAccountsSettings } from "@/components/settings/PixAccountsSettings";
 import {
   getWorkshop,
   updateWorkshop,
@@ -14,8 +24,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { maskCnpj, maskPhone, isValidCnpj, isValidPhone, phoneToE164, toLocalPhoneDigits, unmask } from "@/lib/masks";
 import { extractApiErrorMessage } from "@/lib/errors";
 
+type SettingsTab = "workshop" | "machines" | "pix";
+
 export default function SettingsPage() {
   const { refreshProfile } = useAuth();
+  const [activeTab, setActiveTab] = useState<SettingsTab>("workshop");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -131,10 +144,60 @@ export default function SettingsPage() {
       <header className="mb-6">
         <h1 className="text-xl font-semibold">Configurações</h1>
         <p className="text-sm text-muted-foreground">
-          Dados da oficina usados na impressão de ordens de serviço
+          Dados da oficina, maquininhas de cartão, taxas de parcelamento e contas PIX
         </p>
       </header>
 
+      <div
+        role="tablist"
+        aria-label="Seções de configurações"
+        className="mb-6 flex flex-wrap gap-2 border-b border-border pb-3"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "workshop"}
+          onClick={() => setActiveTab("workshop")}
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+            activeTab === "workshop"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          }`}
+        >
+          <IconBuilding size={16} /> Dados da oficina
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "machines"}
+          onClick={() => setActiveTab("machines")}
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+            activeTab === "machines"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          }`}
+        >
+          <IconCreditCard size={16} /> Maquininhas e taxas
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "pix"}
+          onClick={() => setActiveTab("pix")}
+          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+            activeTab === "pix"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          }`}
+        >
+          <IconQrcode size={16} /> Contas PIX
+        </button>
+      </div>
+
+      {activeTab === "machines" && <PaymentMachinesSettings />}
+      {activeTab === "pix" && <PixAccountsSettings />}
+
+      {activeTab === "workshop" && (
       <section className="max-w-3xl rounded-2xl border border-border bg-surface p-6">
         <h2 className="mb-4 flex items-center gap-2 font-semibold">
           <IconBuilding size={18} /> Dados da oficina
@@ -253,6 +316,7 @@ export default function SettingsPage() {
           </Button>
         </div>
       </section>
+      )}
     </main>
   );
 }
