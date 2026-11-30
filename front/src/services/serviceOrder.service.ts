@@ -38,6 +38,15 @@ export const STATUS_LABELS: Record<ServiceOrderStatus, string> = {
   CANCELLED: "Cancelada",
 };
 
+export const STATUS_CLASSES: Record<ServiceOrderStatus, string> = {
+  OPEN: "bg-status-open/10 text-status-open",
+  IN_PROGRESS: "bg-status-progress/10 text-status-progress",
+  WAITING_PARTS: "bg-status-waiting/10 text-status-waiting",
+  WAITING_CLIENT: "bg-status-client/10 text-status-client",
+  DONE: "bg-status-done/10 text-status-done",
+  CANCELLED: "bg-status-cancelled/10 text-status-cancelled",
+};
+
 export interface ServiceOrderItemService {
   id?: string;
   service?: {

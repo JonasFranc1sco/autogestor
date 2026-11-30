@@ -29,6 +29,7 @@ import {
   uploadServiceOrderAttachment,
   deleteServiceOrderAttachment,
   downloadServiceOrderAttachment,
+  STATUS_CLASSES,
   STATUS_LABELS,
   STATUS_TRANSITIONS,
   PAYMENT_METHOD_LABELS,
@@ -43,7 +44,6 @@ import { getProducts, type Product } from "@/services/product.service";
 import { formatCurrency, formatDateTime, parseDecimalValue } from "@/lib/format";
 import { maskCpfCnpj } from "@/lib/masks";
 import { extractApiErrorMessage } from "@/lib/errors";
-import { statusClasses } from "@/pages/ServiceOrders";
 
 interface ServiceItemRow {
   key: number;
@@ -377,7 +377,7 @@ export default function ServiceOrderDetailPage() {
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-xl font-semibold">OS #{order.number}</h1>
-                <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusClasses[order.status]}`}>
+                <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_CLASSES[order.status]}`}>
                   {STATUS_LABELS[order.status]}
                 </span>
               </div>

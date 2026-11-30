@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { refresh, logout as logoutRequest, login as loginRequest } from "@/services/auth.service";
 import { getAccessToken, setAccessToken as setStoredAccessToken, subscribeToTokenChange } from "@/services/token.service";
 import { api } from "@/services/api";
@@ -93,8 +93,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     restoreSession();
   }, [fetchProfile]);
 
+  const value = useMemo(
+    () => ({ accessToken, user, isLoading, login, logout, refreshProfile: fetchProfile }),
+    [accessToken, user, isLoading, login, logout, fetchProfile],
+  );
+
   return (
-    <AuthContext.Provider value={{ accessToken, user, isLoading, login, logout, refreshProfile: fetchProfile }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

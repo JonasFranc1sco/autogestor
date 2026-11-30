@@ -14,6 +14,120 @@ import {
 } from "@tabler/icons-react";
 import { useAuth } from "@/contexts/AuthContext";
 
+const PILLARS = [
+  {
+    title: "Ordens de Serviço e Orçamentos em segundos, sem papel",
+    description:
+      "Diga adeus às fichas amassadas e notas de mão esquecidas na bancada. Registre o diagnóstico, adicione peças e serviços e gere o checklist completo do veículo.",
+    details: [
+      "Acompanhamento de status em tempo real (Aguardando, Em Andamento, Concluída)",
+      "PDF ou impressão formatada para entrega ao cliente em 1 clique",
+      "Atribuição de mecânicos responsáveis por cada serviço",
+    ],
+  },
+  {
+    title: "Histórico completo do veículo pela placa",
+    description:
+      "Quando o cliente retornar, saiba na hora tudo o que já foi feito, quilometragem anterior, peças trocadas e quando foi a última revisão.",
+    details: [
+      "Busca instantânea por placa, modelo ou CPF do cliente",
+      "Vínculo automático de múltiplos veículos por cliente",
+      "Transparência total que gera credibilidade e retorno garantido",
+    ],
+  },
+  {
+    title: "Controle de estoque sincronizado a cada serviço",
+    description:
+      "Peças baixadas automaticamente do inventário assim que a OS é aprovada. Evite rupturas na bancada e saiba o custo e a margem de cada item utilizado.",
+    details: [
+      "Avisos automáticos de peças com estoque no nível crítico",
+      "Catálogo completo com preço de custo, venda e margem de lucro",
+      "Histórico de movimentações vinculado diretamente às ordens de serviço",
+    ],
+  },
+  {
+    title: "Caixa fechado, comissões e relatórios em 1 clique",
+    description:
+      "Tenha visão exata do que entra e sai da oficina todos os dias. Calcule comissões de mecânicos sem planilhas manuais e acompanhe a evolução do faturamento.",
+    details: [
+      "Fluxo de caixa diário com entradas, saídas, sangrias e formas de pagamento",
+      "Cálculo preciso de comissões por mecânico e por serviço executado",
+      "Relatórios consolidados de faturamento e ticket médio da oficina",
+    ],
+  },
+];
+
+const FEATURES = [
+  {
+    icon: IconClipboardList,
+    title: "Gestão Ágil de OS",
+    description: "Fluxo completo desde o orçamento até a entrega técnica das chaves.",
+  },
+  {
+    icon: IconCar,
+    title: "Cadastro de Veículos",
+    description: "Marca, modelo, ano, placa, chassi e histórico de intervenções.",
+  },
+  {
+    icon: IconPackage,
+    title: "Controle de Peças",
+    description: "Catálogo de produtos com preço de custo, venda e controle de estoque mínimo.",
+  },
+  {
+    icon: IconTool,
+    title: "Tabela de Serviços",
+    description: "Padronização de mão de obra com valores e tempos estimados de execução.",
+  },
+  {
+    icon: IconCalendar,
+    title: "Agenda de Atendimentos",
+    description: "Evite sobrecarga no pátio e organize a rotina dos elevadores e boxes.",
+  },
+  {
+    icon: IconCash,
+    title: "Frente de Caixa",
+    description: "Abertura, fechamento diário, controle de sangrias e formas de pagamento.",
+  },
+  {
+    icon: IconUsers,
+    title: "Equipe & Mecânicos",
+    description: "Perfis com permissões específicas de acesso e acompanhamento de tarefas.",
+  },
+  {
+    icon: IconChartBar,
+    title: "Relatórios Estratégicos",
+    description: "Visão analítica de ticket médio, serviços mais lucrativos e faturamento.",
+  },
+];
+
+const FAQS = [
+  {
+    question: "O Autogestor funciona em celulares e tablets na oficina?",
+    answer:
+      "Sim! O sistema foi desenvolvido com design responsivo moderno. Os mecânicos podem atualizar o status da OS direto pelo celular ou tablet na bancada, sem precisar ir ao computador do balcão.",
+  },
+  {
+    question: "Os dados da minha oficina ficam seguros e separados de outras?",
+    answer:
+      "Totalmente. O Autogestor opera com arquitetura multi-tenant com isolamento estrito a nível de banco de dados. Seus clientes, preços, veículos e faturamento são 100% privados e confidenciais.",
+  },
+  {
+    question: "Consigo imprimir a Ordem de Serviço para o cliente assinar?",
+    answer:
+      "Sim. Cada OS possui layout de impressão otimizado contendo os dados da oficina, do cliente, do veículo, lista de peças, serviços, valores e campo para assinatura.",
+  },
+  {
+    question: "Preciso instalar algum programa pesado nos computadores?",
+    answer:
+      "Nenhum. O Autogestor roda 100% na nuvem pelo navegador de qualquer computador, tablet ou smartphone. Basta entrar com login e senha e começar a trabalhar.",
+  },
+  {
+    question: "Como funciona o período de teste?",
+    answer:
+      "Você tem acesso imediato para cadastrar sua oficina, equipe, produtos e realizar suas primeiras ordens de serviço sem custo de adesão e sem fidelidade.",
+  },
+];
+
 export default function LandingPage() {
   const { accessToken } = useAuth();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -21,120 +135,6 @@ export default function LandingPage() {
   const toggleFaq = (index: number) => {
     setOpenFaq(openFaq === index ? null : index);
   };
-
-  const PILLARS = [
-    {
-      title: "Ordens de Serviço e Orçamentos em segundos, sem papel",
-      description:
-        "Diga adeus às fichas amassadas e notas de mão esquecidas na bancada. Registre o diagnóstico, adicione peças e serviços e gere o checklist completo do veículo.",
-      details: [
-        "Acompanhamento de status em tempo real (Aguardando, Em Andamento, Concluída)",
-        "PDF ou impressão formatada para entrega ao cliente em 1 clique",
-        "Atribuição de mecânicos responsáveis por cada serviço",
-      ],
-    },
-    {
-      title: "Histórico completo do veículo pela placa",
-      description:
-        "Quando o cliente retornar, saiba na hora tudo o que já foi feito, quilometragem anterior, peças trocadas e quando foi a última revisão.",
-      details: [
-        "Busca instantânea por placa, modelo ou CPF do cliente",
-        "Vínculo automático de múltiplos veículos por cliente",
-        "Transparência total que gera credibilidade e retorno garantido",
-      ],
-    },
-    {
-      title: "Controle de estoque sincronizado a cada serviço",
-      description:
-        "Peças baixadas automaticamente do inventário assim que a OS é aprovada. Evite rupturas na bancada e saiba o custo e a margem de cada item utilizado.",
-      details: [
-        "Avisos automáticos de peças com estoque no nível crítico",
-        "Catálogo completo com preço de custo, venda e margem de lucro",
-        "Histórico de movimentações vinculado diretamente às ordens de serviço",
-      ],
-    },
-    {
-      title: "Caixa fechado, comissões e relatórios em 1 clique",
-      description:
-        "Tenha visão exata do que entra e sai da oficina todos os dias. Calcule comissões de mecânicos sem planilhas manuais e acompanhe a evolução do faturamento.",
-      details: [
-        "Fluxo de caixa diário com entradas, saídas, sangrias e formas de pagamento",
-        "Cálculo preciso de comissões por mecânico e por serviço executado",
-        "Relatórios consolidados de faturamento e ticket médio da oficina",
-      ],
-    },
-  ];
-
-  const FEATURES = [
-    {
-      icon: IconClipboardList,
-      title: "Gestão Ágil de OS",
-      description: "Fluxo completo desde o orçamento até a entrega técnica das chaves.",
-    },
-    {
-      icon: IconCar,
-      title: "Cadastro de Veículos",
-      description: "Marca, modelo, ano, placa, chassi e histórico de intervenções.",
-    },
-    {
-      icon: IconPackage,
-      title: "Controle de Peças",
-      description: "Catálogo de produtos com preço de custo, venda e controle de estoque mínimo.",
-    },
-    {
-      icon: IconTool,
-      title: "Tabela de Serviços",
-      description: "Padronização de mão de obra com valores e tempos estimados de execução.",
-    },
-    {
-      icon: IconCalendar,
-      title: "Agenda de Atendimentos",
-      description: "Evite sobrecarga no pátio e organize a rotina dos elevadores e boxes.",
-    },
-    {
-      icon: IconCash,
-      title: "Frente de Caixa",
-      description: "Abertura, fechamento diário, controle de sangrias e formas de pagamento.",
-    },
-    {
-      icon: IconUsers,
-      title: "Equipe & Mecânicos",
-      description: "Perfis com permissões específicas de acesso e acompanhamento de tarefas.",
-    },
-    {
-      icon: IconChartBar,
-      title: "Relatórios Estratégicos",
-      description: "Visão analítica de ticket médio, serviços mais lucrativos e faturamento.",
-    },
-  ];
-
-  const FAQS = [
-    {
-      question: "O Autogestor funciona em celulares e tablets na oficina?",
-      answer:
-        "Sim! O sistema foi desenvolvido com design responsivo moderno. Os mecânicos podem atualizar o status da OS direto pelo celular ou tablet na bancada, sem precisar ir ao computador do balcão.",
-    },
-    {
-      question: "Os dados da minha oficina ficam seguros e separados de outras?",
-      answer:
-        "Totalmente. O Autogestor opera com arquitetura multi-tenant com isolamento estrito a nível de banco de dados. Seus clientes, preços, veículos e faturamento são 100% privados e confidenciais.",
-    },
-    {
-      question: "Consigo imprimir a Ordem de Serviço para o cliente assinar?",
-      answer:
-        "Sim. Cada OS possui layout de impressão otimizado contendo os dados da oficina, do cliente, do veículo, lista de peças, serviços, valores e campo para assinatura.",
-    },
-    {
-      question: "Preciso instalar algum programa pesado nos computadores?",
-      answer:
-        "Nenhum. O Autogestor roda 100% na nuvem pelo navegador de qualquer computador, tablet ou smartphone. Basta entrar com login e senha e começar a trabalhar.",
-    },
-    {
-      question: "Como funciona o período de teste?",
-      answer:
-        "Você tem acesso imediato para cadastrar sua oficina, equipe, produtos e realizar suas primeiras ordens de serviço sem custo de adesão e sem fidelidade.",
-    },
-  ];
 
   return (
     <div className="min-h-screen bg-white text-zinc-900 selection:bg-orange-500/20 selection:text-orange-900 antialiased">
@@ -186,14 +186,16 @@ export default function LandingPage() {
             <img
               src="/images/marketing/garage.jpg"
               alt="Oficina mecânica moderna"
+              loading="lazy"
+              decoding="async"
               className="size-full object-cover object-center opacity-15 filter grayscale contrast-125"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-white/90 to-white" />
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_50%_at_50%_15%,rgba(249,115,22,0.12),transparent)]" />
           </div>
 
-          {/* Aura luminosa animada de fundo */}
-          <div className="pointer-events-none absolute -top-32 left-1/2 -z-10 size-[32rem] -translate-x-1/2 rounded-full bg-orange-500/10 blur-[110px] animate-ambient-glow" />
+          {/* Aura luminosa de fundo (estática para evitar custo contínuo de GPU em mobile) */}
+          <div className="pointer-events-none absolute -top-32 left-1/2 -z-10 size-[32rem] -translate-x-1/2 rounded-full bg-orange-500/10 blur-[110px]" />
 
           <div className="mx-auto max-w-[90rem] px-6 sm:px-10 lg:px-16">
             <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-16 xl:gap-24">
@@ -235,6 +237,8 @@ export default function LandingPage() {
                   <img
                     src="/images/marketing/demonstracao.png"
                     alt="Painel do sistema Autogestor"
+                    decoding="async"
+                    fetchPriority="high"
                     className="size-full object-cover"
                   />
                 </div>
