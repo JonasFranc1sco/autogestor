@@ -16,14 +16,14 @@ import {
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/layout/Dialog";
-import { FormField, FormSelect, FormTextarea } from "@/components/ui/form";
+import { FormField, FormTextarea } from "@/components/ui/form";
 import { SearchableSelect, type SearchableOption } from "@/components/ui/searchable-select";
 import { ProductFormDialog } from "@/components/dialogs/product-form-dialog";
+import { PaymentDialog } from "@/components/dialogs/payment-dialog";
 import {
   getServiceOrder,
   updateServiceOrder,
   changeServiceOrderStatus,
-  registerServiceOrderPayment,
   refundServiceOrderPayment,
   getServiceOrderAttachments,
   uploadServiceOrderAttachment,
@@ -34,14 +34,13 @@ import {
   PAYMENT_METHOD_LABELS,
   type ServiceOrder,
   type ServiceOrderStatus,
-  type PaymentMethod,
   type ServiceOrderAttachment,
 } from "@/services/serviceOrder.service";
 import { getEmployees } from "@/services/employee.service";
 import { getUsers } from "@/services/user.service";
 import { getServices, type Service } from "@/services/service.service";
 import { getProducts, type Product } from "@/services/product.service";
-import { formatCurrency, formatDateTime, parseDecimalValue, tryParseDecimal } from "@/lib/format";
+import { formatCurrency, formatDateTime, parseDecimalValue } from "@/lib/format";
 import { maskCpfCnpj } from "@/lib/masks";
 import { extractApiErrorMessage } from "@/lib/errors";
 import { statusClasses } from "@/pages/ServiceOrders";
@@ -102,10 +101,8 @@ export default function ServiceOrderDetailPage() {
   const [serviceRows, setServiceRows] = useState<ServiceItemRow[]>([]);
   const [productRows, setProductRows] = useState<ProductItemRow[]>([]);
   const [odometer, setOdometer] = useState("");
+  const [orderDiscount, setOrderDiscount] = useState("");
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
-  const [paymentAmount, setPaymentAmount] = useState("");
-  const [savingPayment, setSavingPayment] = useState(false);
   const [attachments, setAttachments] = useState<ServiceOrderAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
 
@@ -117,6 +114,8 @@ export default function ServiceOrderDetailPage() {
       setOrder(data);
       setObservations(data.observations ?? "");
       setOdometer(data.odometer != null ? String(data.odometer) : "");
+      const parsedDisc = parseDecimalValue(String(data.discount ?? "0"));
+      setOrderDiscount(parsedDisc > 0 ? parsedDisc.toFixed(2).replace(".", ",") : "");
       setServiceRows(
         (data.services ?? []).map((item) => ({
           key: ++rowKey,
@@ -222,9 +221,7 @@ export default function ServiceOrderDetailPage() {
     0,
   );
 
-  function openPaymentDialog(defaultAmount = "") {
-    setPaymentMethod("CASH");
-    setPaymentAmount(defaultAmount);
+  function openPaymentDialog() {
     setPaymentDialogOpen(true);
   }
 
@@ -243,7 +240,7 @@ export default function ServiceOrderDetailPage() {
 
         // Abre o modal se nenhum pagamento foi registrado (ou se ainda houver saldo a receber)
         if ((hasNoPayments && totalOrderPrice > 0) || remainingBalance > 0) {
-          openPaymentDialog("");
+          openPaymentDialog();
           toast.info("Registre a forma de pagamento e o valor recebido para esta OS.");
         }
       }
@@ -274,6 +271,7 @@ export default function ServiceOrderDetailPage() {
         ? {
             observations,
             odometer: odometer.trim() ? Number(odometer) : null,
+            discount: parseDecimalValue(orderDiscount).toFixed(2),
             services: serviceRows.map((row) => ({
               service_id: row.service_id || null,
               service_name: row.service_id ? undefined : row.service_name.trim() || undefined,
@@ -299,31 +297,6 @@ export default function ServiceOrderDetailPage() {
       toast.error(extractApiErrorMessage(error, "Não foi possível salvar as alterações."));
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function handleRegisterPayment() {
-    if (!order) return;
-    const amount = tryParseDecimal(paymentAmount);
-    if (amount === null || Number.parseFloat(amount) <= 0) {
-      toast.error("Informe um valor de pagamento válido.");
-      return;
-    }
-
-    setSavingPayment(true);
-    try {
-      await registerServiceOrderPayment(order.id, {
-        method: paymentMethod,
-        amount,
-      });
-      toast.success("Pagamento registrado com sucesso.");
-      setPaymentDialogOpen(false);
-      setPaymentAmount("");
-      await load();
-    } catch (error) {
-      toast.error(extractApiErrorMessage(error, "Não foi possível registrar o pagamento."));
-    } finally {
-      setSavingPayment(false);
     }
   }
 
@@ -814,7 +787,7 @@ export default function ServiceOrderDetailPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => openPaymentDialog("")}
+                  onClick={() => openPaymentDialog()}
                 >
                   Registrar pagamento
                 </Button>
@@ -824,40 +797,84 @@ export default function ServiceOrderDetailPage() {
             {(order.payments ?? []).length === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhum pagamento registrado.</p>
             ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                    <th className="py-2">Data</th>
-                    <th className="py-2">Forma</th>
-                    <th className="py-2">Registrado por</th>
-                    <th className="py-2 text-right">Valor</th>
-                    <th className="py-2 print:hidden" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {(order.payments ?? []).map((payment) => (
-                    <tr key={payment.id} className="border-b border-border/50 last:border-0">
-                      <td className="py-2">{formatDateTime(payment.paid_at)}</td>
-                      <td className="py-2">{PAYMENT_METHOD_LABELS[payment.method]}</td>
-                      <td className="py-2 text-muted-foreground">{payment.created_by_name ?? "—"}</td>
-                      <td className="py-2 text-right font-medium">{formatCurrency(payment.amount)}</td>
-                      <td className="py-2 text-right print:hidden">
-                        {(user?.role === "ADMIN" || user?.role === "MANAGER") && (
-                          <button
-                            type="button"
-                            onClick={() => void handleRefund(payment.id)}
-                            className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            aria-label="Estornar pagamento"
-                            title="Estornar"
-                          >
-                            <IconTrash size={16} />
-                          </button>
-                        )}
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                      <th className="py-2 pr-2">Data</th>
+                      <th className="py-2 pr-2">Forma / Destino</th>
+                      <th className="py-2 pr-2 text-right">Valor</th>
+                      <th className="py-2 pr-2 text-right">Líquido</th>
+                      <th className="py-2 print:hidden" />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(order.payments ?? []).map((payment) => {
+                      const feeVal = parseDecimalValue(payment.fee_amount);
+                      return (
+                        <tr key={payment.id} className="border-b border-border/50 last:border-0">
+                          <td className="py-2.5 pr-2 align-top">
+                            <div>{formatDateTime(payment.paid_at)}</div>
+                            {payment.created_by_name && (
+                              <div className="text-xs text-muted-foreground">
+                                {payment.created_by_name}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-2 align-top">
+                            <div className="font-medium">
+                              {PAYMENT_METHOD_LABELS[payment.method]}
+                              {payment.method === "CREDIT" && payment.installments > 1
+                                ? ` (${payment.installments}x)`
+                                : ""}
+                            </div>
+                            {payment.machine && (
+                              <div className="text-xs text-muted-foreground">
+                                Maquininha: {payment.machine.name}
+                                {feeVal > 0
+                                  ? ` · Taxa ${payment.fee_percentage.replace(".", ",")}%`
+                                  : ""}
+                              </div>
+                            )}
+                            {payment.pix_account && (
+                              <div className="text-xs text-muted-foreground">
+                                Conta PIX: {payment.pix_account.name}
+                              </div>
+                            )}
+                            {payment.notes && (
+                              <div className="text-xs text-muted-foreground">{payment.notes}</div>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-2 text-right align-top font-medium">
+                            {formatCurrency(payment.amount)}
+                          </td>
+                          <td className="py-2.5 pr-2 text-right align-top">
+                            <div className="font-medium">{formatCurrency(payment.net_amount)}</div>
+                            {feeVal > 0 && (
+                              <div className="text-xs text-muted-foreground">
+                                -{formatCurrency(payment.fee_amount)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 text-right align-top print:hidden">
+                            {(user?.role === "ADMIN" || user?.role === "MANAGER") && (
+                              <button
+                                type="button"
+                                onClick={() => void handleRefund(payment.id)}
+                                className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                aria-label="Estornar pagamento"
+                                title="Estornar"
+                              >
+                                <IconTrash size={16} />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
 
@@ -885,11 +902,30 @@ export default function ServiceOrderDetailPage() {
                     )}
                   </span>
                 </div>
+                {editing && canEditItems ? (
+                  <div className="pt-1">
+                    <FormField
+                      label="Desconto da OS (R$)"
+                      optional
+                      inputMode="decimal"
+                      value={orderDiscount}
+                      onChange={(e) => setOrderDiscount(e.target.value)}
+                      placeholder="0,00"
+                    />
+                  </div>
+                ) : parseDecimalValue(String(order.discount ?? "0")) > 0 ? (
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                    <span>Desconto da OS</span>
+                    <span>-{formatCurrency(order.discount ?? 0)}</span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between border-t border-border pt-2 font-semibold">
                   <span>Total da OS</span>
                   <span>
                     {formatCurrency(
-                      editing && canEditItems ? servicesTotal + productsTotal : order.total_price,
+                      editing && canEditItems
+                        ? Math.max(0, servicesTotal + productsTotal - parseDecimalValue(orderDiscount))
+                        : order.total_price,
                     )}
                   </span>
                 </div>
@@ -897,6 +933,18 @@ export default function ServiceOrderDetailPage() {
                   <span>Pago</span>
                   <span>{formatCurrency(order.paid_total ?? 0)}</span>
                 </div>
+                {parseDecimalValue(String(order.total_fees ?? "0")) > 0 && (
+                  <>
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Taxas de maquininha</span>
+                      <span>-{formatCurrency(order.total_fees ?? 0)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      <span>Líquido recebido</span>
+                      <span>{formatCurrency(order.net_paid_total ?? 0)}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between border-t border-border pt-2 font-semibold">
                   <span>Saldo</span>
                   <span>{formatCurrency(order.balance ?? order.total_price)}</span>
@@ -1040,44 +1088,12 @@ export default function ServiceOrderDetailPage() {
         )}
       </div>
 
-      <Dialog
+      <PaymentDialog
         open={paymentDialogOpen}
         onClose={() => setPaymentDialogOpen(false)}
-        title="Registrar pagamento"
-        onSubmit={() => void handleRegisterPayment()}
-        submitLabel="Registrar"
-        loading={savingPayment}
-        maxWidth="max-w-md"
-      >
-        <div className="grid grid-cols-1 gap-4">
-          <div className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm">
-            <span className="text-muted-foreground">Saldo a receber da OS:</span>
-            <span className="font-semibold">
-              {formatCurrency(order.balance ?? order.total_price)}
-            </span>
-          </div>
-
-          <FormSelect
-            label="Forma de pagamento"
-            value={paymentMethod}
-            onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-          >
-            {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => (
-              <option key={method} value={method}>
-                {PAYMENT_METHOD_LABELS[method]}
-              </option>
-            ))}
-          </FormSelect>
-
-          <FormField
-            label="Valor (R$)"
-            value={paymentAmount}
-            inputMode="decimal"
-            onChange={(e) => setPaymentAmount(e.target.value)}
-            placeholder="0,00"
-          />
-        </div>
-      </Dialog>
+        order={order}
+        onSuccess={load}
+      />
 
       <ProductFormDialog
         open={productDialogOpen}

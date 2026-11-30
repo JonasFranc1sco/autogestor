@@ -48,7 +48,13 @@ export default function ReportsPage() {
     rows.push(`Ordens concluidas;${data.summary.done_orders}`);
     rows.push(`Ordens canceladas;${data.summary.cancelled_orders}`);
     rows.push(`Faturamento (concluidas);${data.summary.revenue_done}`);
-    rows.push(`Recebido;${data.summary.received}`);
+    rows.push(`Recebido (bruto);${data.summary.received}`);
+    if (data.summary.received_fees != null) {
+      rows.push(`Taxas de maquininha;${data.summary.received_fees}`);
+    }
+    if (data.summary.received_net != null) {
+      rows.push(`Recebido (liquido);${data.summary.received_net}`);
+    }
     rows.push("");
     rows.push("Servico;Quantidade;Total");
     for (const item of data.top_services) rows.push(`${item.name};${item.quantity};${item.total}`);
@@ -69,10 +75,18 @@ export default function ReportsPage() {
   }
 
   const summaryCards = [
-    { icon: IconClipboardList, label: "Ordens criadas", value: data?.summary.orders ?? 0 },
-    { icon: IconChartBar, label: "Concluídas", value: data?.summary.done_orders ?? 0 },
-    { icon: IconCash, label: "Faturamento (concluídas)", value: formatCurrency(data?.summary.revenue_done ?? 0) },
-    { icon: IconCash, label: "Recebido no período", value: formatCurrency(data?.summary.received ?? 0) },
+    { icon: IconClipboardList, label: "Ordens criadas", value: data?.summary.orders ?? 0, sub: null },
+    { icon: IconChartBar, label: "Concluídas", value: data?.summary.done_orders ?? 0, sub: null },
+    { icon: IconCash, label: "Faturamento (concluídas)", value: formatCurrency(data?.summary.revenue_done ?? 0), sub: null },
+    {
+      icon: IconCash,
+      label: "Recebido no período",
+      value: formatCurrency(data?.summary.received ?? 0),
+      sub:
+        Number(data?.summary.received_fees ?? 0) > 0
+          ? `Líquido: ${formatCurrency(data?.summary.received_net ?? 0)} (taxas: ${formatCurrency(data?.summary.received_fees ?? 0)})`
+          : null,
+    },
   ];
 
   return (
@@ -117,6 +131,9 @@ export default function ReportsPage() {
                     <div>
                       <p className="text-sm text-muted-foreground">{card.label}</p>
                       <p className="mt-1 text-2xl font-bold">{card.value}</p>
+                      {card.sub && (
+                        <p className="mt-1 text-xs text-muted-foreground">{card.sub}</p>
+                      )}
                     </div>
                     <div className="rounded-xl bg-primary/10 p-2.5 text-primary">
                       <Icon size={20} stroke={1.8} />
@@ -225,7 +242,9 @@ export default function ReportsPage() {
                   <thead>
                     <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
                       <th className="py-2">Forma</th>
-                      <th className="py-2 text-right">Total</th>
+                      <th className="py-2 text-right">Bruto</th>
+                      <th className="py-2 text-right">Taxas</th>
+                      <th className="py-2 text-right">Líquido</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -235,6 +254,12 @@ export default function ReportsPage() {
                           {PAYMENT_METHOD_LABELS[item.method as PaymentMethod] ?? item.method}
                         </td>
                         <td className="py-2 text-right font-medium">{formatCurrency(item.total)}</td>
+                        <td className="py-2 text-right text-muted-foreground">
+                          {formatCurrency(item.fees ?? 0)}
+                        </td>
+                        <td className="py-2 text-right font-medium">
+                          {formatCurrency(item.net_total ?? item.total)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

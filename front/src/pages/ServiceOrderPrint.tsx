@@ -343,7 +343,12 @@ export default function ServiceOrderPrintPage() {
                         {(order.payments ?? []).map((payment) => (
                           <tr key={payment.id} className="border-b border-border/50">
                             <td className="py-1.5">{formatDate(payment.paid_at)}</td>
-                            <td className="py-1.5">{PAYMENT_METHOD_LABELS[payment.method]}</td>
+                            <td className="py-1.5">
+                              {PAYMENT_METHOD_LABELS[payment.method]}
+                              {payment.method === "CREDIT" && payment.installments > 1
+                                ? ` (${payment.installments}x)`
+                                : ""}
+                            </td>
                             <td className="py-1.5 text-right">{formatCurrency(payment.amount)}</td>
                           </tr>
                         ))}
@@ -362,6 +367,12 @@ export default function ServiceOrderPrintPage() {
                   <span>Subtotal Peças</span>
                   <span>{formatCurrency(productsSubtotal)}</span>
                 </div>
+                {Number(order.discount ?? 0) > 0 && (
+                  <div className="flex justify-between py-1 text-xs text-muted-foreground">
+                    <span>Desconto</span>
+                    <span>-{formatCurrency(order.discount ?? 0)}</span>
+                  </div>
+                )}
                 <div className="mt-1 flex justify-between border-t border-border pt-2 font-semibold">
                   <span>Total da OS</span>
                   <span>{formatCurrency(order.total_price)}</span>
