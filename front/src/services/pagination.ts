@@ -8,6 +8,7 @@ export interface Paginated<T> {
 }
 
 export const DEFAULT_PAGE_SIZE = 10;
+export const AUTOCOMPLETE_PAGE_SIZE = 30;
 export const LIST_PAGE_SIZE = 200;
 
 export function isInvalidPageError(error: unknown): boolean {

@@ -1,5 +1,5 @@
 import { api } from "./api";
-import { DEFAULT_PAGE_SIZE, LIST_PAGE_SIZE, type Paginated } from "./pagination";
+import { AUTOCOMPLETE_PAGE_SIZE, DEFAULT_PAGE_SIZE, type Paginated } from "./pagination";
 import { type AddressCreateData, type Address } from "./client.service";
 
 export interface Employee {
@@ -27,7 +27,7 @@ export type EmployeeUpdateData = Partial<EmployeeCreateData>;
 
 export async function getEmployees(search?: string): Promise<Employee[]> {
   const response = await api.get<Paginated<Employee>>("/api/employees/", {
-    params: { page_size: LIST_PAGE_SIZE, ...(search ? { search } : {}) },
+    params: { page_size: AUTOCOMPLETE_PAGE_SIZE, ...(search ? { search } : {}) },
   });
   return response.data.results;
 }

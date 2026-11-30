@@ -1,5 +1,5 @@
 import { api } from "./api";
-import { DEFAULT_PAGE_SIZE, LIST_PAGE_SIZE, type Paginated } from "./pagination";
+import { AUTOCOMPLETE_PAGE_SIZE, DEFAULT_PAGE_SIZE, type Paginated } from "./pagination";
 
 export type UserRole = "ADMIN" | "MANAGER" | "MECHANIC" | "ATTENDANT";
 
@@ -27,7 +27,7 @@ export interface UserCreateData {
 
 export async function getUsers(search?: string): Promise<User[]> {
   const response = await api.get<Paginated<User>>("/api/users/", {
-    params: { page_size: LIST_PAGE_SIZE, ...(search ? { search } : {}) },
+    params: { page_size: AUTOCOMPLETE_PAGE_SIZE, ...(search ? { search } : {}) },
   });
   return response.data.results;
 }

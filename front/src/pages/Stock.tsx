@@ -14,7 +14,7 @@ import {
   type MovementType,
 } from "@/services/stock.service";
 import { getProducts, type Product } from "@/services/product.service";
-import { isInvalidPageError } from "@/services/pagination";
+import { isInvalidPageError, LIST_PAGE_SIZE } from "@/services/pagination";
 import { formatDateTime } from "@/lib/format";
 import { extractApiErrorMessage, extractFieldErrors } from "@/lib/errors";
 
@@ -70,22 +70,26 @@ export default function StockPage() {
     }));
   }, []);
 
+  const loadProducts = useCallback(async () => {
+    try {
+      setProducts(await getProducts(undefined, LIST_PAGE_SIZE));
+    } catch {
+      // alerta de estoque baixo é complementar; não bloqueia a listagem
+    }
+  }, []);
+
   const load = useCallback(async (targetPage: number, query?: string, productId?: string) => {
     const requestId = ++requestIdRef.current;
     setLoading(true);
     try {
-      const [movementData, productList] = await Promise.all([
-        getStockMovementsPaginated({
-          page: targetPage,
-          search: query,
-          product: productId || undefined,
-        }),
-        getProducts(),
-      ]);
+      const movementData = await getStockMovementsPaginated({
+        page: targetPage,
+        search: query,
+        product: productId || undefined,
+      });
       if (requestId !== requestIdRef.current) return;
       setMovements(movementData.results);
       setTotalCount(movementData.count);
-      setProducts(productList);
     } catch (error) {
       if (requestId !== requestIdRef.current) return;
       if (targetPage > 1 && isInvalidPageError(error)) {
@@ -99,6 +103,10 @@ export default function StockPage() {
       }
     }
   }, []);
+
+  useEffect(() => {
+    void loadProducts();
+  }, [loadProducts]);
 
   useEffect(() => {
     if (search === debouncedSearch) return;
@@ -157,7 +165,10 @@ export default function StockPage() {
       });
       toast.success("Movimentação registrada com sucesso.");
       setDialogOpen(false);
-      await load(page, debouncedSearch, productFilter);
+      await Promise.all([
+        load(page, debouncedSearch, productFilter),
+        loadProducts(),
+      ]);
     } catch (error) {
       setFieldErrors(extractFieldErrors(error));
       toast.error(extractApiErrorMessage(error, "Não foi possível registrar a movimentação."));

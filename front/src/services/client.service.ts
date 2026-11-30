@@ -1,5 +1,5 @@
 import { api } from "./api";
-import { DEFAULT_PAGE_SIZE, LIST_PAGE_SIZE, type Paginated } from "./pagination";
+import { AUTOCOMPLETE_PAGE_SIZE, DEFAULT_PAGE_SIZE, type Paginated } from "./pagination";
 
 export interface Address {
   id: string;
@@ -49,7 +49,7 @@ export type ClientUpdateData = Partial<ClientCreateData>;
 
 export async function getClients(search?: string): Promise<Client[]> {
   const response = await api.get<Paginated<Client>>("/api/clients/", {
-    params: { page_size: LIST_PAGE_SIZE, ...(search ? { search } : {}) },
+    params: { page_size: AUTOCOMPLETE_PAGE_SIZE, ...(search ? { search } : {}) },
   });
   return response.data.results;
 }

@@ -1,5 +1,5 @@
 import { api } from "./api";
-import { DEFAULT_PAGE_SIZE, LIST_PAGE_SIZE, type Paginated } from "./pagination";
+import { AUTOCOMPLETE_PAGE_SIZE, DEFAULT_PAGE_SIZE, type Paginated } from "./pagination";
 
 export interface Service {
   id: string;
@@ -30,7 +30,7 @@ export type ServiceUpdateData = Partial<ServiceCreateData>;
 
 export async function getServices(search?: string): Promise<Service[]> {
   const response = await api.get<Paginated<Service>>("/api/services/", {
-    params: { page_size: LIST_PAGE_SIZE, ...(search ? { search } : {}) },
+    params: { page_size: AUTOCOMPLETE_PAGE_SIZE, ...(search ? { search } : {}) },
   });
   return response.data.results;
 }
