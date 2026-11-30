@@ -7,8 +7,9 @@ from rest_framework import serializers
 
 from .models import (
     ServiceOrder, ServiceOrderService, ServiceOrderProduct,
-    ServiceOrderEvent, ServiceOrderPayment, ServiceOrderAttachment,
+    ServiceOrderEvent, ServiceOrderAttachment,
 )
+from payments.serializers import PaymentSerializer
 from clients.models import Client
 from clients.serializers import ClientSerializer
 from vehicles.models import Vehicle
@@ -122,30 +123,6 @@ class ServiceOrderEventSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class ServiceOrderPaymentSerializer(serializers.ModelSerializer):
-    created_by_name = serializers.CharField(
-        source="created_by.full_name", read_only=True, default=None
-    )
-    service_order = TenantPrimaryKeyRelatedField(
-        queryset=ServiceOrder.objects.filter(is_active=True), required=False
-    )
-
-    class Meta:
-        model = ServiceOrderPayment
-        fields = [
-            "id", "service_order", "method", "amount",
-            "paid_at", "created_by_name", "created_at",
-        ]
-        read_only_fields = ["id", "paid_at", "created_at", "created_by_name"]
-
-    def validate_amount(self, value):
-        if value <= 0:
-            raise serializers.ValidationError(
-                "O valor do pagamento deve ser maior que zero."
-            )
-        return value
-
-
 class ServiceOrderSerializer(serializers.ModelSerializer):
     client = ClientSerializer(read_only=True)
     vehicle = VehicleSerializer(read_only=True)
@@ -160,8 +137,14 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
     services = ServiceOrderServiceSerializer(many=True, required=False)
     products = ServiceOrderProductSerializer(many=True, required=False)
     events = ServiceOrderEventSerializer(many=True, read_only=True)
-    payments = ServiceOrderPaymentSerializer(many=True, read_only=True)
+    payments = PaymentSerializer(many=True, read_only=True)
+    subtotal_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    discount = serializers.DecimalField(
+        max_digits=10, decimal_places=2, min_value=Decimal("0.00"), required=False
+    )
     paid_total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    total_fees = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    net_paid_total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     balance = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
 
     class Meta:
@@ -170,12 +153,14 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
             "id", "number", "client", "vehicle",
             "client_id", "vehicle_id",
             "status", "description", "observations", "odometer",
-            "total_price", "paid_total", "balance",
+            "subtotal_price", "discount", "total_price",
+            "paid_total", "total_fees", "net_paid_total", "balance",
             "services", "products", "events", "payments",
             "created_at", "updated_at", "opened_at", "closed_at",
         ]
         read_only_fields = [
-            "number", "status", "total_price", "paid_total", "balance",
+            "number", "status", "subtotal_price", "total_price",
+            "paid_total", "total_fees", "net_paid_total", "balance",
             "created_at", "updated_at", "opened_at", "closed_at",
         ]
 
@@ -359,6 +344,11 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
         for item_data in products_data:
             self._create_product_item(service_order, item_data, user=self._get_user())
 
+        if service_order.discount > service_order.subtotal_price:
+            raise serializers.ValidationError(
+                {"discount": "O desconto da OS não pode ser maior que o subtotal dos itens."}
+            )
+
         service_order.total_price = service_order.calculate_total()
         service_order.save(update_fields=["total_price"])
 
@@ -393,13 +383,18 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
                 user=self._get_user(),
             )
 
+        if instance.discount > instance.subtotal_price:
+            raise serializers.ValidationError(
+                {"discount": "O desconto da OS não pode ser maior que o subtotal dos itens."}
+            )
+
         new_total = instance.calculate_total()
         paid_total = locked_order.paid_total
         if new_total < paid_total:
             raise serializers.ValidationError(
                 {
                     "detail": (
-                        f"O novo valor total da OS ({new_total}) não pode ser menor"
+                        f"O novo valor total da OS ({new_total}) não pode ser menor "
                         f"que o valor já pago ({paid_total}). Estorne os pagamentos antes de reduzir os itens."
                     )
                 }

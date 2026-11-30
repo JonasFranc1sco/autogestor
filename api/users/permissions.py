@@ -153,6 +153,19 @@ class CanManageStock(BasePermission):
         return request.user.role in [Role.ADMIN, Role.MANAGER]
 
 
+class CanManagePaymentSettings(BasePermission):
+    """Maquininhas e contas PIX: leitura para equipe autenticada, escrita apenas para admin/gerente."""
+
+    def has_permission(self, request, view): # type: ignore
+        if not request.user.is_authenticated:
+            return False
+
+        if request.method in SAFE_METHODS:
+            return True
+
+        return request.user.role in [Role.ADMIN, Role.MANAGER]
+
+
 class CanManageAppointments(BasePermission):
     """Agendamentos: criação/edição para atendimento e gestão; transição de status também para mecânico."""
 

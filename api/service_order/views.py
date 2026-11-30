@@ -1,21 +1,24 @@
 import os
+from decimal import Decimal
 from django.db import transaction
 from django.http import FileResponse
 from django.utils import timezone
-from rest_framework import viewsets, filters, status
+from rest_framework import viewsets, filters, serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
 from .models import (
-    ServiceOrder, ServiceOrderEvent, ServiceOrderPayment,
+    ServiceOrder, ServiceOrderEvent,
     ServiceOrderAttachment,
 )
 from .serializers import (
-    ServiceOrderSerializer, ServiceOrderPaymentSerializer,
+    ServiceOrderSerializer,
     ServiceOrderAttachmentSerializer,
 )
+from payments.models import Payment, PaymentMethod
+from payments.serializers import PaymentSerializer
 from users.models import Role
 from users.permissions import CanManageServiceOrders
 from core.tenancy import TenantViewSetMixin
@@ -29,7 +32,8 @@ class ServiceOrderViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
         "created_by",
     ).prefetch_related(
         "services__service__employee__address", "products__product",
-        "payments", "events__created_by", "services__mechanic__address", "products__seller",
+        "payments__machine", "payments__pix_account", "payments__created_by",
+        "events__created_by", "services__mechanic__address", "products__seller",
     ).all()
     serializer_class = ServiceOrderSerializer
 
@@ -139,20 +143,83 @@ class ServiceOrderViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
         return Response(self.get_serializer(service_order).data)
 
 
+    @staticmethod
+    def _apply_order_discount(locked_order, raw_discount, user):
+        field = serializers.DecimalField(
+            max_digits=10,
+            decimal_places=2,
+            min_value=Decimal("0.00"),
+        )
+        new_discount = field.run_validation(raw_discount)
+        subtotal = locked_order.subtotal_price
+        if new_discount > subtotal:
+            raise ValidationError(
+                {"discount": f"O desconto ({new_discount}) não pode exceder o subtotal da OS ({subtotal})."}
+            )
+        new_total = subtotal - new_discount
+        paid_total = locked_order.paid_total
+        if new_total < paid_total:
+            raise ValidationError(
+                {
+                    "discount": (
+                        f"O valor final da OS ({new_total}) não pode ser menor que o valor já pago ({paid_total})."
+                    )
+                }
+            )
+        if new_discount != locked_order.discount or new_total != locked_order.total_price:
+            locked_order.discount = new_discount
+            locked_order.total_price = new_total
+            locked_order.save(update_fields=["discount", "total_price", "updated_at"])
+            ServiceOrderEvent.objects.create(
+                service_order=locked_order,
+                description=f"Desconto da OS ajustado para R$ {new_discount:.2f}",
+                created_by=user,
+            )
+
+    @staticmethod
+    def _format_payment_event(payment):
+        method_label = payment.get_method_display()
+        if payment.method == PaymentMethod.CREDIT and payment.installments > 1:
+            method_label = f"{method_label} {payment.installments}x"
+
+        details = [method_label]
+        if payment.machine_id:
+            details.append(payment.machine.name)
+        elif payment.pix_account_id:
+            details.append(f"Conta PIX: {payment.pix_account.name}")
+
+        return f"Pagamento de R$ {payment.amount:.2f} registrado ({' — '.join(details)})"
+
+    @action(detail=True, methods=["post"], url_path="discount")
+    def discount(self, request, pk=None):
+        """Aplica ou ajusta o desconto geral no fechamento da OS."""
+        service_order = self.get_object()
+        if "discount" not in request.data:
+            raise ValidationError({"discount": "Informe o valor do desconto."})
+
+        with transaction.atomic():
+            locked_order = ServiceOrder.objects.select_for_update().get(pk=service_order.pk)
+            if locked_order.status == ServiceOrder.Status.CANCELLED:
+                return Response(
+                    {"detail": "Não é possível aplicar desconto em uma OS cancelada."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            self._apply_order_discount(locked_order, request.data.get("discount"), request.user)
+
+        return Response(self.get_serializer(self.get_object()).data)
+
     @action(detail=True, methods=["get", "post"], url_path="payments")
     def payments(self, request, pk=None):
         service_order = self.get_object()
 
         if request.method == "GET":
-            queryset = service_order.payments.select_related("created_by")
-            serializer = ServiceOrderPaymentSerializer(queryset, many=True)
+            queryset = service_order.payments.select_related(
+                "created_by", "machine", "pix_account"
+            )
+            serializer = PaymentSerializer(queryset, many=True)
             return Response(serializer.data)
-        
-        serializer = ServiceOrderPaymentSerializer(
-            data=request.data,
-            context=self.get_serializer_context(),
-        )
-        serializer.is_valid(raise_exception=True)
+
+        has_batch = isinstance(request.data, dict) and "payments" in request.data
 
         with transaction.atomic():
             locked_order = ServiceOrder.objects.select_for_update().get(pk=service_order.pk)
@@ -161,25 +228,83 @@ class ServiceOrderViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
                     {"detail": "Não é possível registrar pagamentos em uma OS cancelada."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-                
+
+            if isinstance(request.data, dict) and "discount" in request.data and request.data["discount"] is not None:
+                self._apply_order_discount(locked_order, request.data["discount"], request.user)
+
+            if has_batch:
+                raw_payments = request.data.get("payments")
+                if not isinstance(raw_payments, list) or len(raw_payments) == 0:
+                    raise ValidationError({"payments": "Informe ao menos uma forma de pagamento."})
+
+                serializers_list = []
+                batch_total = Decimal("0.00")
+                for item in raw_payments:
+                    item_serializer = PaymentSerializer(
+                        data=item,
+                        context=self.get_serializer_context(),
+                    )
+                    item_serializer.is_valid(raise_exception=True)
+                    batch_total += item_serializer.validated_data["amount"]
+                    serializers_list.append(item_serializer)
+
+                if batch_total > locked_order.balance:
+                    raise ValidationError(
+                        {
+                            "detail": (
+                                f"O valor total dos pagamentos ({batch_total:.2f}) não pode exceder "
+                                f"o saldo da OS ({locked_order.balance:.2f})."
+                            )
+                        }
+                    )
+
+                created = []
+                for item_serializer in serializers_list:
+                    payment = item_serializer.save(
+                        service_order=locked_order,
+                        workshop=locked_order.workshop,
+                        created_by=request.user,
+                    )
+                    ServiceOrderEvent.objects.create(
+                        service_order=locked_order,
+                        description=self._format_payment_event(payment),
+                        created_by=request.user,
+                    )
+                    created.append(payment)
+
+                return Response(
+                    PaymentSerializer(created, many=True).data,
+                    status=status.HTTP_201_CREATED,
+                )
+
+            serializer = PaymentSerializer(
+                data=request.data,
+                context=self.get_serializer_context(),
+            )
+            serializer.is_valid(raise_exception=True)
+
             amount = serializer.validated_data["amount"]
             if amount > locked_order.balance:
-                return Response(
-                    {"detail": f"O valor do pagamento não pode exceder o saldo da OS ({locked_order.balance})."},
-                    status=status.HTTP_400_BAD_REQUEST,
+                raise ValidationError(
+                    {
+                        "detail": (
+                            f"O valor do pagamento não pode exceder o saldo da OS ({locked_order.balance})."
+                        )
+                    }
                 )
 
             payment = serializer.save(
                 service_order=locked_order,
-                workshop=service_order.workshop,
+                workshop=locked_order.workshop,
                 created_by=request.user,
             )
             ServiceOrderEvent.objects.create(
                 service_order=locked_order,
-                description=f"Pagamento de {payment.amount} registrado ({payment.get_method_display()})",
+                description=self._format_payment_event(payment),
                 created_by=request.user,
             )
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+        return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["delete"], url_path="payments/(?P<payment_id>[^/.]+)")
     def delete_payment(self, request, pk=None, payment_id=None):
@@ -191,7 +316,7 @@ class ServiceOrderViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
         service_order = self.get_object()
         try:
             payment = service_order.payments.get(pk=payment_id)
-        except ServiceOrderPayment.DoesNotExist:
+        except Payment.DoesNotExist:
             return Response(
                 {"detail": "Pagamento não encontrado."},
                 status=status.HTTP_404_NOT_FOUND,
@@ -199,7 +324,7 @@ class ServiceOrderViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
 
         ServiceOrderEvent.objects.create(
             service_order=service_order,
-            description=f"Pagamento de {payment.amount} estornado",
+            description=f"Pagamento de R$ {payment.amount:.2f} estornado",
             created_by=request.user,
         )
         payment.delete()

@@ -52,6 +52,14 @@ class ServiceOrder(BaseModel):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
     description = models.TextField(blank=True, null=True, help_text="Descrição do serviço solicitado")
     observations = models.TextField(blank=True, null=True, help_text="Observações internas")
+    discount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+        verbose_name="Desconto no fechamento",
+        help_text="Desconto geral aplicado no pagamento/fechamento da OS",
+    )
     total_price = models.DecimalField(max_digits=10, decimal_places=2, default=0, help_text="Valor total do serviço")
     odometer = models.PositiveIntegerField(
         blank=True, null=True, verbose_name="Quilometragem",
@@ -74,6 +82,10 @@ class ServiceOrder(BaseModel):
             models.UniqueConstraint(
                 fields=['workshop', 'number'],
                 name='uniq_service_order_number_per_workshop',
+            ),
+            models.CheckConstraint(
+                condition=Q(discount__gte=0),
+                name='service_order_discount_non_negative',
             ),
         ]
 
@@ -104,18 +116,29 @@ class ServiceOrder(BaseModel):
         super().save(*args, **kwargs)
 
     @property
+    def subtotal_price(self):
+        services_total = sum((item.total_price for item in self.services.all()), Decimal("0.00"))
+        products_total = sum((item.total_price for item in self.products.all()), Decimal("0.00"))
+        return services_total + products_total
+
+    @property
     def paid_total(self):
-        return sum(payment.amount for payment in self.payments.all())
+        return sum((payment.amount for payment in self.payments.all()), Decimal("0.00"))
+
+    @property
+    def total_fees(self):
+        return sum((payment.fee_amount for payment in self.payments.all()), Decimal("0.00"))
+
+    @property
+    def net_paid_total(self):
+        return sum((payment.net_amount for payment in self.payments.all()), Decimal("0.00"))
 
     @property
     def balance(self):
         return self.total_price - self.paid_total
 
     def calculate_total(self):
-        services_total = sum(item.total_price for item in self.services.all())
-        products_total = sum(item.total_price for item in self.products.all())
-
-        return services_total + products_total
+        return max(Decimal("0.00"), self.subtotal_price - (self.discount or Decimal("0.00")))
 
     def can_transition_to(self, new_status):
         return new_status in self.STATUS_TRANSITIONS.get(self.status, set())
@@ -218,55 +241,6 @@ class ServiceOrderEvent(BaseModel):
         verbose_name = 'Evento da OS'
         verbose_name_plural = 'Eventos da OS'
         ordering = ['created_at']
-
-
-class ServiceOrderPayment(BaseModel):
-    """Pagamento registrado para uma ordem de serviço."""
-
-    class Method(models.TextChoices):
-        CASH = "CASH", "Dinheiro"
-        PIX = "PIX", "PIX"
-        CREDIT = "CREDIT", "Cartão de crédito"
-        DEBIT = "DEBIT", "Cartão de débito"
-        TRANSFER = "TRANSFER", "Transferência"
-
-    workshop = models.ForeignKey(
-        Workshop,
-        on_delete=models.PROTECT,
-        related_name="service_order_payments",
-        verbose_name="Oficina",
-    )
-    service_order = models.ForeignKey(
-        ServiceOrder,
-        on_delete=models.PROTECT,
-        related_name="payments",
-        verbose_name="Ordem de Serviço",
-    )
-    method = models.CharField(max_length=10, choices=Method.choices, verbose_name="Forma de pagamento")
-    amount = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Valor pago")
-    paid_at = models.DateTimeField(auto_now_add=True, verbose_name="Pago em")
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        blank=True,
-        null=True,
-        related_name="service_order_payments",
-        verbose_name="Registrado por",
-    )
-
-    class Meta(BaseModel.Meta):
-        verbose_name = 'Pagamento da OS'
-        verbose_name_plural = 'Pagamentos da OS'
-        ordering = ['-paid_at']
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(amount__gt=0),
-                name='service_order_payment_amount_positive',
-            ),
-        ]
-
-    def __str__(self):
-        return f"Pagamento {self.amount} — OS #{self.service_order.number}"
 
 
 def attachment_upload_to(instance, filename):
