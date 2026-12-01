@@ -1,5 +1,8 @@
 {
   "name": "autogestor-frontend",
+  "description": "Sistema de Gestão de Oficinas",
+  "author": "Autogestor <contato@autogestor.com>",
+  "homepage": "https://autogestor.com",
   "private": true,
   "version": "0.0.0",
   "type": "module",

@@ -9,6 +9,7 @@ files:
 linux:
   target:
     - AppImage
+    - rpm
     - deb
   category: Office
   artifactName: "Autogestor-Linux-${arch}.${ext}"

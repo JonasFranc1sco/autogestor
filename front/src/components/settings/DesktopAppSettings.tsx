@@ -11,6 +11,8 @@ const WINDOWS_INSTALLER_URL =
   import.meta.env.VITE_DESKTOP_WINDOWS_URL || "/downloads/Autogestor-Setup-x64.exe";
 const LINUX_APPIMAGE_URL =
   import.meta.env.VITE_DESKTOP_LINUX_APPIMAGE_URL || "/downloads/Autogestor-Linux-x86_64.AppImage";
+const LINUX_RPM_URL =
+  import.meta.env.VITE_DESKTOP_LINUX_RPM_URL || "/downloads/Autogestor-Linux-x86_64.rpm";
 const LINUX_DEB_URL =
   import.meta.env.VITE_DESKTOP_LINUX_DEB_URL || "/downloads/Autogestor-Linux-amd64.deb";
 
@@ -133,7 +135,11 @@ export function DesktopAppSettings() {
               </li>
               <li className="flex items-center gap-2">
                 <IconCheck size={14} className="text-emerald-500 shrink-0" />
-                <strong>Pacote .deb:</strong> instalação nativa no Ubuntu/Debian com atalho no menu
+                <strong>Pacote .rpm:</strong> instalação nativa no Fedora / RHEL com atalho no menu
+              </li>
+              <li className="flex items-center gap-2">
+                <IconCheck size={14} className="text-emerald-500 shrink-0" />
+                <strong>Pacote .deb:</strong> instalação nativa no Ubuntu / Debian com atalho no menu
               </li>
             </ul>
           </div>
@@ -142,18 +148,26 @@ export function DesktopAppSettings() {
             <a
               href={LINUX_APPIMAGE_URL}
               download
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
             >
               <IconDownload size={16} />
-              Baixar .AppImage
+              .AppImage
+            </a>
+            <a
+              href={LINUX_RPM_URL}
+              download
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <IconDownload size={16} />
+              .rpm (Fedora)
             </a>
             <a
               href={LINUX_DEB_URL}
               download
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
             >
               <IconDownload size={16} />
-              Baixar .deb
+              .deb (Ubuntu)
             </a>
           </div>
         </div>
