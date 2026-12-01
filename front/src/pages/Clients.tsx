@@ -127,66 +127,68 @@ export default function ClientsPage() {
           </p>
         ) : (
           <>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="px-4 py-3">Nome</th>
-                  <th className="px-4 py-3 max-sm:hidden">Documento</th>
-                  <th className="px-4 py-3 max-md:hidden">Contato</th>
-                  <th className="px-4 py-3 max-lg:hidden">Cidade</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {clients.map((client) => (
-                  <tr key={client.id} className="border-b border-border/50 last:border-0 hover:bg-foreground/[0.02]">
-                    <td className="px-4 py-3">
-                      <p className="font-medium">{client.name}</p>
-                      <p className="text-xs text-muted-foreground sm:hidden">{client.document ? maskCpfCnpj(client.document) : "Sem documento"}</p>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground max-sm:hidden">{client.document ? maskCpfCnpj(client.document) : "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground max-md:hidden">
-                      {client.phone ?? "—"}
-                      {client.email ? ` · ${client.email}` : ""}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground max-lg:hidden">
-                      {client.address ? `${client.address.city}/${client.address.state}` : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openVehicleFor(client)}
-                          aria-label={`Cadastrar veículo para ${client.name}`}
-                          title="Cadastrar veículo"
-                          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-status-done/10 hover:text-status-done"
-                        >
-                          <IconCar size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openEdit(client)}
-                          aria-label={`Editar ${client.name}`}
-                          title="Editar"
-                          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                        >
-                          <IconPencil size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(client)}
-                          aria-label={`Remover ${client.name}`}
-                          title="Remover"
-                          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <IconTrash size={16} />
-                        </button>
-                      </div>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="px-4 py-3">Nome</th>
+                    <th className="px-4 py-3 max-sm:hidden">Documento</th>
+                    <th className="px-4 py-3 max-md:hidden">Contato</th>
+                    <th className="px-4 py-3 max-lg:hidden">Cidade</th>
+                    <th className="px-4 py-3 text-right">Ações</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {clients.map((client) => (
+                    <tr key={client.id} className="border-b border-border/50 last:border-0 hover:bg-foreground/[0.02]">
+                      <td className="px-4 py-3">
+                        <p className="font-medium">{client.name}</p>
+                        <p className="text-xs text-muted-foreground sm:hidden">{client.document ? maskCpfCnpj(client.document) : "Sem documento"}</p>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-sm:hidden">{client.document ? maskCpfCnpj(client.document) : "—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground max-md:hidden">
+                        {client.phone ?? "—"}
+                        {client.email ? ` · ${client.email}` : ""}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-lg:hidden">
+                        {client.address ? `${client.address.city}/${client.address.state}` : "—"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="flex justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openVehicleFor(client)}
+                            aria-label={`Cadastrar veículo para ${client.name}`}
+                            title="Cadastrar veículo"
+                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-status-done/10 hover:text-status-done"
+                          >
+                            <IconCar size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(client)}
+                            aria-label={`Editar ${client.name}`}
+                            title="Editar"
+                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                          >
+                            <IconPencil size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(client)}
+                            aria-label={`Remover ${client.name}`}
+                            title="Remover"
+                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <IconTrash size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               currentPage={page}
               totalCount={totalCount}

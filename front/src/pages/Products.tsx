@@ -132,70 +132,72 @@ export default function ProductsPage() {
           </p>
         ) : (
           <>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="px-4 py-3">Produto</th>
-                  <th className="px-4 py-3 max-sm:hidden">Referência</th>
-                  <th className="px-4 py-3">Preço</th>
-                  <th className="px-4 py-3">Estoque</th>
-                  {canManageProducts && <th className="px-4 py-3 text-right">Ações</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {products.map((product) => {
-                  const lowStock =
-                    product.min_stock_quantity != null && product.stock_quantity <= product.min_stock_quantity;
-                  return (
-                    <tr key={product.id} className="border-b border-border/50 last:border-0 hover:bg-foreground/[0.02]">
-                      <td className="px-4 py-3">
-                        <p className="font-medium">{product.name}</p>
-                        <p className="text-xs text-muted-foreground sm:hidden">
-                          {product.reference_code ?? "Sem referência"}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground max-sm:hidden">
-                        {product.reference_code ?? "—"}
-                      </td>
-                      <td className="px-4 py-3">{formatCurrency(product.sale_price)}</td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                            lowStock ? "bg-status-waiting/10 text-status-waiting" : "bg-status-done/10 text-status-done"
-                          }`}
-                        >
-                          {product.stock_quantity} un.
-                        </span>
-                      </td>
-                      {canManageProducts && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="px-4 py-3">Produto</th>
+                    <th className="px-4 py-3 max-sm:hidden">Referência</th>
+                    <th className="px-4 py-3">Preço</th>
+                    <th className="px-4 py-3">Estoque</th>
+                    {canManageProducts && <th className="px-4 py-3 text-right">Ações</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {products.map((product) => {
+                    const lowStock =
+                      product.min_stock_quantity != null && product.stock_quantity <= product.min_stock_quantity;
+                    return (
+                      <tr key={product.id} className="border-b border-border/50 last:border-0 hover:bg-foreground/[0.02]">
                         <td className="px-4 py-3">
-                          <div className="flex justify-end gap-1">
-                            <button
-                              type="button"
-                              onClick={() => openEdit(product)}
-                              aria-label={`Editar ${product.name}`}
-                              title="Editar"
-                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                            >
-                              <IconPencil size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(product)}
-                              aria-label={`Remover ${product.name}`}
-                              title="Remover"
-                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <IconTrash size={16} />
-                            </button>
-                          </div>
+                          <p className="font-medium">{product.name}</p>
+                          <p className="text-xs text-muted-foreground sm:hidden">
+                            {product.reference_code ?? "Sem referência"}
+                          </p>
                         </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <td className="px-4 py-3 text-muted-foreground max-sm:hidden">
+                          {product.reference_code ?? "—"}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">{formatCurrency(product.sale_price)}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${
+                              lowStock ? "bg-status-waiting/10 text-status-waiting" : "bg-status-done/10 text-status-done"
+                            }`}
+                          >
+                            {product.stock_quantity} un.
+                          </span>
+                        </td>
+                        {canManageProducts && (
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="flex justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => openEdit(product)}
+                                aria-label={`Editar ${product.name}`}
+                                title="Editar"
+                                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                              >
+                                <IconPencil size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(product)}
+                                aria-label={`Remover ${product.name}`}
+                                title="Remover"
+                                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <IconTrash size={16} />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               currentPage={page}
               totalCount={totalCount}

@@ -48,7 +48,7 @@ export function FormSelect({ label, error, optional, id, children, className, ..
       <select
         id={selectId}
         aria-invalid={Boolean(error)}
-        className={`flex h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary ${className ?? ""}`}
+        className={`flex h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-base outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary sm:text-sm ${className ?? ""}`}
         {...props}
       >
         {children}
@@ -75,7 +75,7 @@ export function FormTextarea({ label, error, optional, id, className, ...props }
       <textarea
         id={areaId}
         aria-invalid={Boolean(error)}
-        className={`flex min-h-20 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary ${className ?? ""}`}
+        className={`flex min-h-20 w-full rounded-lg border border-border bg-background px-3 py-2 text-base outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary sm:text-sm ${className ?? ""}`}
         {...props}
       />
       {error && <p className="text-xs text-destructive">{error}</p>}

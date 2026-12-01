@@ -247,7 +247,7 @@ export function PaymentMachinesSettings() {
   }
 
   return (
-    <section className="max-w-4xl rounded-2xl border border-border bg-surface p-6">
+    <section className="max-w-4xl rounded-2xl border border-border bg-surface p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-semibold">

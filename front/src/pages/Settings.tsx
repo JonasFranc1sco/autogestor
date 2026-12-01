@@ -153,14 +153,14 @@ export default function SettingsPage() {
       <div
         role="tablist"
         aria-label="Seções de configurações"
-        className="mb-6 flex flex-wrap gap-2 border-b border-border pb-3"
+        className="-mx-1 mb-6 flex gap-2 overflow-x-auto border-b border-border px-1 pb-3 sm:flex-wrap"
       >
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === "workshop"}
           onClick={() => setActiveTab("workshop")}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
             activeTab === "workshop"
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -173,7 +173,7 @@ export default function SettingsPage() {
           role="tab"
           aria-selected={activeTab === "machines"}
           onClick={() => setActiveTab("machines")}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
             activeTab === "machines"
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -186,7 +186,7 @@ export default function SettingsPage() {
           role="tab"
           aria-selected={activeTab === "pix"}
           onClick={() => setActiveTab("pix")}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
             activeTab === "pix"
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -199,7 +199,7 @@ export default function SettingsPage() {
           role="tab"
           aria-selected={activeTab === "app"}
           onClick={() => setActiveTab("app")}
-          className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
             activeTab === "app"
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -214,7 +214,7 @@ export default function SettingsPage() {
       {activeTab === "app" && <DesktopAppSettings />}
 
       {activeTab === "workshop" && (
-      <section className="max-w-3xl rounded-2xl border border-border bg-surface p-6">
+      <section className="max-w-3xl rounded-2xl border border-border bg-surface p-4 sm:p-6">
         <h2 className="mb-4 flex items-center gap-2 font-semibold">
           <IconBuilding size={18} /> Dados da oficina
         </h2>
@@ -231,7 +231,7 @@ export default function SettingsPage() {
               <IconPhoto size={24} className="text-muted-foreground" />
             )}
           </div>
-          <div className="flex-1 min-w-48">
+          <div className="min-w-0 flex-1 basis-48">
             <p className="text-sm font-medium">Logo da oficina</p>
             <p className="text-xs text-muted-foreground">
               Exibida no cabeçalho das Ordens de Serviço impressas (JPG, PNG ou SVG — máx. 5 MB).

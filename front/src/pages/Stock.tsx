@@ -226,42 +226,44 @@ export default function StockPage() {
           </p>
         ) : (
           <>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="px-4 py-3">Produto</th>
-                  <th className="px-4 py-3">Tipo</th>
-                  <th className="px-4 py-3 text-right">Qtd.</th>
-                  <th className="px-4 py-3 text-right">Saldo após</th>
-                  <th className="px-4 py-3 max-md:hidden">Motivo</th>
-                  <th className="px-4 py-3 max-lg:hidden">Quando</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movements.map((movement) => {
-                  const Icon = movementIcon[movement.movement_type];
-                  return (
-                    <tr key={movement.id} className="border-b border-border/50 last:border-0">
-                      <td className="px-4 py-3 font-medium">{movement.product_name}</td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${movementClasses[movement.movement_type]}`}>
-                          <Icon size={12} />
-                          {MOVEMENT_TYPE_LABELS[movement.movement_type]}
-                        </span>
-                      </td>
-                      <td className={`px-4 py-3 text-right font-medium ${movement.quantity > 0 ? "text-status-done" : "text-status-cancelled"}`}>
-                        {movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}
-                      </td>
-                      <td className="px-4 py-3 text-right">{movement.stock_after}</td>
-                      <td className="px-4 py-3 text-muted-foreground max-md:hidden">{movement.reason}</td>
-                      <td className="px-4 py-3 text-muted-foreground max-lg:hidden">
-                        {formatDateTime(movement.created_at)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="px-4 py-3">Produto</th>
+                    <th className="px-4 py-3">Tipo</th>
+                    <th className="px-4 py-3 text-right">Qtd.</th>
+                    <th className="px-4 py-3 text-right">Saldo após</th>
+                    <th className="px-4 py-3 max-md:hidden">Motivo</th>
+                    <th className="px-4 py-3 max-lg:hidden">Quando</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {movements.map((movement) => {
+                    const Icon = movementIcon[movement.movement_type];
+                    return (
+                      <tr key={movement.id} className="border-b border-border/50 last:border-0">
+                        <td className="px-4 py-3 font-medium">{movement.product_name}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${movementClasses[movement.movement_type]}`}>
+                            <Icon size={12} />
+                            {MOVEMENT_TYPE_LABELS[movement.movement_type]}
+                          </span>
+                        </td>
+                        <td className={`px-4 py-3 text-right font-medium whitespace-nowrap ${movement.quantity > 0 ? "text-status-done" : "text-status-cancelled"}`}>
+                          {movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">{movement.stock_after}</td>
+                        <td className="px-4 py-3 text-muted-foreground max-md:hidden">{movement.reason}</td>
+                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-lg:hidden">
+                          {formatDateTime(movement.created_at)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               currentPage={page}
               totalCount={totalCount}

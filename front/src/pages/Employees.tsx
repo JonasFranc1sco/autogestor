@@ -212,53 +212,55 @@ export default function EmployeesPage() {
           </p>
         ) : (
           <>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="px-4 py-3">Nome</th>
-                  <th className="px-4 py-3 max-sm:hidden">CPF</th>
-                  <th className="px-4 py-3 max-md:hidden">Contato</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {employees.map((employee) => (
-                  <tr key={employee.id} className="border-b border-border/50 last:border-0 hover:bg-foreground/[0.02]">
-                    <td className="px-4 py-3">
-                      <p className="font-medium">{employee.name}</p>
-                      <p className="text-xs text-muted-foreground sm:hidden">{employee.document_cpf ? maskCpfCnpj(employee.document_cpf) : "Sem CPF"}</p>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground max-sm:hidden">{employee.document_cpf ? maskCpfCnpj(employee.document_cpf) : "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground max-md:hidden">
-                      {employee.phone ?? "—"}
-                      {employee.email ? ` · ${employee.email}` : ""}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(employee)}
-                          aria-label={`Editar ${employee.name}`}
-                          title="Editar"
-                          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                        >
-                          <IconPencil size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(employee)}
-                          aria-label={`Remover ${employee.name}`}
-                          title="Remover"
-                          className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <IconTrash size={16} />
-                        </button>
-                      </div>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="px-4 py-3">Nome</th>
+                    <th className="px-4 py-3 max-sm:hidden">CPF</th>
+                    <th className="px-4 py-3 max-md:hidden">Contato</th>
+                    <th className="px-4 py-3 text-right">Ações</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {employees.map((employee) => (
+                    <tr key={employee.id} className="border-b border-border/50 last:border-0 hover:bg-foreground/[0.02]">
+                      <td className="px-4 py-3">
+                        <p className="font-medium">{employee.name}</p>
+                        <p className="text-xs text-muted-foreground sm:hidden">{employee.document_cpf ? maskCpfCnpj(employee.document_cpf) : "Sem CPF"}</p>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-sm:hidden">{employee.document_cpf ? maskCpfCnpj(employee.document_cpf) : "—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground max-md:hidden">
+                        {employee.phone ?? "—"}
+                        {employee.email ? ` · ${employee.email}` : ""}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="flex justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEdit(employee)}
+                            aria-label={`Editar ${employee.name}`}
+                            title="Editar"
+                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                          >
+                            <IconPencil size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(employee)}
+                            aria-label={`Remover ${employee.name}`}
+                            title="Remover"
+                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <IconTrash size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               currentPage={page}
               totalCount={totalCount}

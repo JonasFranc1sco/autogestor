@@ -38,10 +38,10 @@ export function Pagination({
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage <= 1}
           aria-label="Página anterior"
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+          className="inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 sm:h-8 sm:min-w-8"
         >
           <IconChevronLeft size={14} />
-          <span>Anterior</span>
+          <span className="max-sm:hidden">Anterior</span>
         </button>
 
         {pageItems.map((item) => {
@@ -50,7 +50,7 @@ export function Pagination({
               <span
                 key={item}
                 aria-hidden="true"
-                className="inline-flex h-8 min-w-8 items-center justify-center px-1 text-xs text-muted-foreground select-none"
+                className="inline-flex h-9 min-w-8 items-center justify-center px-1 text-xs text-muted-foreground select-none sm:h-8"
               >
                 …
               </span>
@@ -69,8 +69,8 @@ export function Pagination({
               aria-current={isActive ? "page" : undefined}
               className={
                 isActive
-                  ? "inline-flex h-8 min-w-8 items-center justify-center rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground shadow-xs"
-                  : "inline-flex h-8 min-w-8 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                  ? "inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground shadow-xs sm:h-8 sm:min-w-8"
+                  : "inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:h-8 sm:min-w-8"
               }
             >
               {item}
@@ -83,9 +83,9 @@ export function Pagination({
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage >= totalPages}
           aria-label="Próxima página"
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+          className="inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 sm:h-8 sm:min-w-8"
         >
-          <span>Próxima</span>
+          <span className="max-sm:hidden">Próxima</span>
           <IconChevronRight size={14} />
         </button>
       </div>

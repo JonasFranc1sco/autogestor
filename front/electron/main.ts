@@ -5,6 +5,8 @@ function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
+    minWidth: 360,
+    minHeight: 500,
     show: false,
     autoHideMenuBar: true,
     webPreferences: {

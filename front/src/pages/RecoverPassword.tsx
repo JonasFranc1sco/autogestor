@@ -62,7 +62,7 @@ export default function RecoverPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8">
       <div className="w-full max-w-md space-y-8">
         <div className="flex flex-col items-center gap-3">
           <IconCar size={40} className="text-primary animate-logo-pulse" stroke={1.8} />
