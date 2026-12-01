@@ -1,10 +1,11 @@
 import { type ReactNode, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { IconX } from "@tabler/icons-react";
+import { Button } from "@/components/ui/button";
 
 // Controle de modais empilhados: apenas o topo responde a Escape e gerencia o scroll do body.
 let dialogSeq = 0;
 const openDialogs = new Set<number>();
-import { IconX } from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
 
 interface DialogProps {
   open: boolean;
@@ -72,8 +73,8 @@ export function Dialog({
 
   if (!open) return null;
 
-  return (
-    <div className={`fixed inset-0 ${zIndex} flex items-center justify-center p-4`}>
+  return createPortal(
+    <div className={`fixed inset-0 ${zIndex} flex items-center justify-center p-2 sm:p-4`}>
       <div className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity" onClick={onClose} aria-hidden="true" />
 
       <div
@@ -81,23 +82,23 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative ${zIndex} w-full ${maxWidth} max-h-[90vh] flex flex-col rounded-2xl border border-border bg-background p-6 shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150`}
+        className={`relative ${zIndex} flex max-h-[90dvh] w-full ${maxWidth} flex-col rounded-xl border border-border bg-background p-4 shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150 sm:rounded-2xl sm:p-6`}
       >
-        <div className="mb-4 flex items-center justify-between border-b border-border/40 pb-3">
-          <h2 className="text-lg font-semibold">{title}</h2>
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-2 border-b border-border/40 pb-3 sm:mb-4">
+          <h2 className="min-w-0 truncate text-base font-semibold sm:text-lg">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <IconX size={20} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto pr-1 py-1">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1 pr-1">{children}</div>
 
-        <div className="mt-4 flex justify-end gap-3 border-t border-border/40 pt-4">
+        <div className="mt-3 flex shrink-0 flex-wrap justify-end gap-2 border-t border-border/40 pt-3 sm:mt-4 sm:gap-3 sm:pt-4">
           <Button type="button" variant="outline" onClick={onClose}>
             {hideSubmit ? "Fechar" : "Cancelar"}
           </Button>
@@ -113,6 +114,7 @@ export function Dialog({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

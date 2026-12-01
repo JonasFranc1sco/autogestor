@@ -96,18 +96,18 @@ export default function ReportsPage() {
           <h1 className="text-xl font-semibold">Relatórios</h1>
           <p className="text-sm text-muted-foreground">Desempenho da oficina por período</p>
         </div>
-        <div className="flex gap-4">
-          <div className="w-40">
+        <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-end sm:gap-4">
+          <div className="w-full sm:w-40">
             <FormField label="De" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
           </div>
-          <div className="w-40">
+          <div className="w-full sm:w-40">
             <FormField label="Até" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
           <button
             type="button"
             onClick={exportCsv}
             disabled={!data}
-            className="flex h-10 items-center gap-2 self-end rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50"
+            className="col-span-2 flex h-10 items-center justify-center gap-2 self-end rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-50 sm:col-span-1 sm:w-auto"
           >
             <IconDownload size={16} /> Exportar CSV
           </button>
@@ -145,125 +145,133 @@ export default function ReportsPage() {
           </section>
 
           <section className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <div className="rounded-2xl border border-border bg-surface p-5">
+            <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
               <h2 className="mb-4 flex items-center gap-2 font-semibold">
                 <IconTool size={18} /> Serviços mais vendidos
               </h2>
               {data.top_services.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Sem serviços no período.</p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                      <th className="py-2">Serviço</th>
-                      <th className="py-2 text-right">Qtd.</th>
-                      <th className="py-2 text-right">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.top_services.map((item) => (
-                      <tr key={item.name} className="border-b border-border/50 last:border-0">
-                        <td className="py-2">{item.name}</td>
-                        <td className="py-2 text-right">{item.quantity}</td>
-                        <td className="py-2 text-right font-medium">{formatCurrency(item.total)}</td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                        <th className="py-2 pr-3">Serviço</th>
+                        <th className="py-2 pr-3 text-right">Qtd.</th>
+                        <th className="py-2 text-right">Total</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {data.top_services.map((item) => (
+                        <tr key={item.name} className="border-b border-border/50 last:border-0">
+                          <td className="py-2 pr-3">{item.name}</td>
+                          <td className="py-2 pr-3 text-right whitespace-nowrap">{item.quantity}</td>
+                          <td className="py-2 text-right font-medium whitespace-nowrap">{formatCurrency(item.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
 
-            <div className="rounded-2xl border border-border bg-surface p-5">
+            <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
               <h2 className="mb-4 flex items-center gap-2 font-semibold">
                 <IconBox size={18} /> Peças mais vendidas
               </h2>
               {data.top_products.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Sem peças no período.</p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                      <th className="py-2">Produto</th>
-                      <th className="py-2 text-right">Qtd.</th>
-                      <th className="py-2 text-right">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.top_products.map((item) => (
-                      <tr key={item.name} className="border-b border-border/50 last:border-0">
-                        <td className="py-2">{item.name}</td>
-                        <td className="py-2 text-right">{item.quantity}</td>
-                        <td className="py-2 text-right font-medium">{formatCurrency(item.total)}</td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                        <th className="py-2 pr-3">Produto</th>
+                        <th className="py-2 pr-3 text-right">Qtd.</th>
+                        <th className="py-2 text-right">Total</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {data.top_products.map((item) => (
+                        <tr key={item.name} className="border-b border-border/50 last:border-0">
+                          <td className="py-2 pr-3">{item.name}</td>
+                          <td className="py-2 pr-3 text-right whitespace-nowrap">{item.quantity}</td>
+                          <td className="py-2 text-right font-medium whitespace-nowrap">{formatCurrency(item.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           </section>
 
           <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <div className="rounded-2xl border border-border bg-surface p-5">
+            <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
               <h2 className="mb-4 flex items-center gap-2 font-semibold">
                 <IconUser size={18} /> Produtividade por mecânico
               </h2>
               {data.mechanic_productivity.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Sem OS com mecânico no período.</p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                      <th className="py-2">Mecânico</th>
-                      <th className="py-2 text-right">OS</th>
-                      <th className="py-2 text-right">Faturamento</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.mechanic_productivity.map((item) => (
-                      <tr key={item.mechanic} className="border-b border-border/50 last:border-0">
-                        <td className="py-2">{item.mechanic}</td>
-                        <td className="py-2 text-right">{item.orders}</td>
-                        <td className="py-2 text-right font-medium">{formatCurrency(item.revenue)}</td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                        <th className="py-2 pr-3">Mecânico</th>
+                        <th className="py-2 pr-3 text-right">OS</th>
+                        <th className="py-2 text-right">Faturamento</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {data.mechanic_productivity.map((item) => (
+                        <tr key={item.mechanic} className="border-b border-border/50 last:border-0">
+                          <td className="py-2 pr-3">{item.mechanic}</td>
+                          <td className="py-2 pr-3 text-right whitespace-nowrap">{item.orders}</td>
+                          <td className="py-2 text-right font-medium whitespace-nowrap">{formatCurrency(item.revenue)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
 
-            <div className="rounded-2xl border border-border bg-surface p-5">
+            <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
               <h2 className="mb-4 flex items-center gap-2 font-semibold">
                 <IconCash size={18} /> Recebimentos por forma
               </h2>
               {data.payments_by_method.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Sem pagamentos no período.</p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                      <th className="py-2">Forma</th>
-                      <th className="py-2 text-right">Bruto</th>
-                      <th className="py-2 text-right">Taxas</th>
-                      <th className="py-2 text-right">Líquido</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.payments_by_method.map((item) => (
-                      <tr key={item.method} className="border-b border-border/50 last:border-0">
-                        <td className="py-2">
-                          {PAYMENT_METHOD_LABELS[item.method as PaymentMethod] ?? item.method}
-                        </td>
-                        <td className="py-2 text-right font-medium">{formatCurrency(item.total)}</td>
-                        <td className="py-2 text-right text-muted-foreground">
-                          {formatCurrency(item.fees ?? 0)}
-                        </td>
-                        <td className="py-2 text-right font-medium">
-                          {formatCurrency(item.net_total ?? item.total)}
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                        <th className="py-2 pr-3">Forma</th>
+                        <th className="py-2 pr-3 text-right">Bruto</th>
+                        <th className="py-2 pr-3 text-right">Taxas</th>
+                        <th className="py-2 text-right">Líquido</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {data.payments_by_method.map((item) => (
+                        <tr key={item.method} className="border-b border-border/50 last:border-0">
+                          <td className="py-2 pr-3 whitespace-nowrap">
+                            {PAYMENT_METHOD_LABELS[item.method as PaymentMethod] ?? item.method}
+                          </td>
+                          <td className="py-2 pr-3 text-right font-medium whitespace-nowrap">{formatCurrency(item.total)}</td>
+                          <td className="py-2 pr-3 text-right text-muted-foreground whitespace-nowrap">
+                            {formatCurrency(item.fees ?? 0)}
+                          </td>
+                          <td className="py-2 text-right font-medium whitespace-nowrap">
+                            {formatCurrency(item.net_total ?? item.total)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           </section>

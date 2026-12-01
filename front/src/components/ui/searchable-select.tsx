@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { IconChevronDown, IconLoader2, IconPlus, IconX } from "@tabler/icons-react";
 
 export interface SearchableOption {
@@ -40,6 +41,8 @@ export function SearchableSelect({
   const inputId = useId();
   const listboxId = `${inputId}-listbox`;
   const containerRef = useRef<HTMLDivElement>(null);
+  const listboxRef = useRef<HTMLUListElement>(null);
+  const pointerInsideListRef = useRef(false);
   const requestRef = useRef(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -49,7 +52,13 @@ export function SearchableSelect({
   const [loading, setLoading] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const [selected, setSelected] = useState<SearchableOption | null>(null);
-  const [rect, setRect] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [rect, setRect] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+    openUpward: boolean;
+  } | null>(null);
 
   // Mantém o rótulo do valor selecionado quando vem do exterior (ex.: edição).
   useEffect(() => {
@@ -67,11 +76,35 @@ export function SearchableSelect({
 
   const updateRect = useCallback(() => {
     const bounds = containerRef.current?.getBoundingClientRect();
-    if (bounds) setRect({ top: bounds.bottom + 4, left: bounds.left, width: bounds.width });
+    if (!bounds) return;
+
+    const vv = window.visualViewport;
+    const viewportHeight = vv ? vv.height : window.innerHeight;
+    const viewportTop = vv ? vv.offsetTop : 0;
+    const viewportWidth = vv ? vv.width : window.innerWidth;
+    const gap = 4;
+    const margin = 8;
+
+    const spaceBelow = viewportTop + viewportHeight - bounds.bottom - gap - margin;
+    const spaceAbove = bounds.top - viewportTop - gap - margin;
+    const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const availableHeight = openUpward ? spaceAbove : spaceBelow;
+    const maxHeight = Math.max(120, Math.min(240, availableHeight));
+    const clampedWidth = Math.min(bounds.width, viewportWidth - margin * 2);
+    const clampedLeft = Math.max(margin, Math.min(bounds.left, viewportWidth - clampedWidth - margin));
+
+    setRect({
+      top: openUpward ? bounds.top - gap : bounds.bottom + gap,
+      left: clampedLeft,
+      width: clampedWidth,
+      maxHeight,
+      openUpward,
+    });
   }, []);
 
   const close = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    pointerInsideListRef.current = false;
     setOpen(false);
     setTerm("");
   }, []);
@@ -118,15 +151,38 @@ export function SearchableSelect({
     };
   }, []);
 
-  // Fecha ao clicar fora.
+  // Fecha ao clicar/tocar fora e reposiciona em scroll/resize/teclado virtual.
   useEffect(() => {
     if (!open) return;
-    function onPointerDown(event: MouseEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) close();
+
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (
+        !containerRef.current?.contains(target) &&
+        !listboxRef.current?.contains(target)
+      ) {
+        close();
+      }
     }
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [open, close]);
+
+    function onReposition() {
+      updateRect();
+    }
+
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("resize", onReposition);
+    window.addEventListener("scroll", onReposition, true);
+    window.visualViewport?.addEventListener("resize", onReposition);
+    window.visualViewport?.addEventListener("scroll", onReposition);
+
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("resize", onReposition);
+      window.removeEventListener("scroll", onReposition, true);
+      window.visualViewport?.removeEventListener("resize", onReposition);
+      window.visualViewport?.removeEventListener("scroll", onReposition);
+    };
+  }, [open, close, updateRect]);
 
   function select(option: SearchableOption) {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -198,13 +254,18 @@ export function SearchableSelect({
                 openDropdown();
               }}
               onBlur={() => {
-                // Composição com onMouseDown(preventDefault) nos itens: só fecha
-                // quando o foco sai de verdade do campo.
-                if (!containerRef.current?.contains(document.activeElement)) close();
+                // Evita fechar antes do clique/toque em uma opção da lista portalizada.
+                if (pointerInsideListRef.current) return;
+                if (
+                  !containerRef.current?.contains(document.activeElement) &&
+                  !listboxRef.current?.contains(document.activeElement)
+                ) {
+                  close();
+                }
               }}
               onChange={(event) => onType(event.target.value)}
               onKeyDown={onKeyDown}
-              className="flex h-10 w-full rounded-lg border border-border bg-background px-3 pr-8 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50"
+              className="flex h-10 w-full rounded-lg border border-border bg-background px-3 pr-8 text-base outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50 sm:text-sm"
             />
 
             {loading ? (
@@ -244,47 +305,71 @@ export function SearchableSelect({
           )}
         </div>
 
-        {open && rect && (
-          <ul
-            id={listboxId}
-            role="listbox"
-            style={{ position: "fixed", top: rect.top, left: rect.left, width: rect.width }}
-            className="z-[80] max-h-60 overflow-auto rounded-lg border border-border bg-popover shadow-lg"
-          >
-            {loading && options.length === 0 ? (
-              <li className="px-3 py-2 text-sm text-muted-foreground" role="presentation">
-                Carregando...
-              </li>
-            ) : options.length === 0 ? (
-              <li className="px-3 py-2 text-sm text-muted-foreground" role="presentation">
-                Nenhum resultado encontrado.
-              </li>
-            ) : (
-              options.map((option, index) => (
-                <li
-                  key={option.id}
-                  id={`${listboxId}-${option.id}`}
-                  role="option"
-                  aria-selected={selected?.id === option.id}
-                  onMouseEnter={() => setHighlight(index)}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    select(option);
-                  }}
-                  className={`cursor-pointer px-3 py-2 text-sm transition-colors ${
-                    index === highlight ? "bg-primary/10 text-primary" : "text-foreground"
-                  }`}
-                >
-                  <p className="font-medium">{option.primary}</p>
-                  {option.secondary && (
-                    <p className="text-xs text-muted-foreground">{option.secondary}</p>
-                  )}
+        {open &&
+          rect &&
+          createPortal(
+            <ul
+              ref={listboxRef}
+              id={listboxId}
+              role="listbox"
+              onPointerDown={() => {
+                pointerInsideListRef.current = true;
+              }}
+              onPointerUp={() => {
+                setTimeout(() => {
+                  pointerInsideListRef.current = false;
+                }, 0);
+              }}
+              onPointerCancel={() => {
+                pointerInsideListRef.current = false;
+              }}
+              style={{
+                position: "fixed",
+                top: rect.top,
+                left: rect.left,
+                width: rect.width,
+                maxHeight: rect.maxHeight,
+                transform: rect.openUpward ? "translateY(-100%)" : undefined,
+              }}
+              className="z-[80] overflow-auto overscroll-contain rounded-lg border border-border bg-popover shadow-lg"
+            >
+              {loading && options.length === 0 ? (
+                <li className="px-3 py-2.5 text-sm text-muted-foreground" role="presentation">
+                  Carregando...
                 </li>
-              ))
-            )}
-
-          </ul>
-        )}
+              ) : options.length === 0 ? (
+                <li className="px-3 py-2.5 text-sm text-muted-foreground" role="presentation">
+                  Nenhum resultado encontrado.
+                </li>
+              ) : (
+                options.map((option, index) => (
+                  <li
+                    key={option.id}
+                    id={`${listboxId}-${option.id}`}
+                    role="option"
+                    aria-selected={selected?.id === option.id}
+                    onMouseEnter={() => setHighlight(index)}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                    }}
+                    onClick={() => {
+                      pointerInsideListRef.current = false;
+                      select(option);
+                    }}
+                    className={`cursor-pointer px-3 py-2.5 text-sm transition-colors ${
+                      index === highlight ? "bg-primary/10 text-primary" : "text-foreground"
+                    }`}
+                  >
+                    <p className="font-medium">{option.primary}</p>
+                    {option.secondary && (
+                      <p className="text-xs text-muted-foreground">{option.secondary}</p>
+                    )}
+                  </li>
+                ))
+              )}
+            </ul>,
+            document.body,
+          )}
       </div>
 
       {error && <p className="text-xs text-destructive">{error}</p>}

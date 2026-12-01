@@ -55,18 +55,19 @@ export function Sidebar({ onNavigate, onCloseMobile, mobileOpen = false }: Sideb
 
   return (
     <aside
-      className={`flex w-[260px] shrink-0 flex-col border-r border-border bg-surface p-4 print:hidden max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:transition-transform ${
+      id="app-sidebar"
+      className={`flex h-full max-h-full w-[260px] shrink-0 flex-col overflow-hidden border-r border-border bg-surface px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-4 print:hidden max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:h-dvh max-lg:w-[min(280px,85vw)] max-lg:shadow-2xl max-lg:transition-transform max-lg:duration-200 ${
         mobileOpen ? "max-lg:translate-x-0" : "max-lg:-translate-x-full"
       }`}
     >
-      <div className="mb-10 flex items-center justify-between">
-        <div className="flex flex-col items-center flex-1">
+      <div className="mb-4 flex shrink-0 items-center justify-between sm:mb-6">
+        <div className="flex flex-1 flex-col items-center">
           <IconCar
-            size={32}
-            className="mb-2 text-primary animate-logo-pulse"
+            size={30}
+            className="mb-1.5 text-primary animate-logo-pulse"
             stroke={2}
           />
-          <div className="text-xl font-bold tracking-wide">
+          <div className="text-lg font-bold tracking-wide sm:text-xl">
             AUTO<span className="text-primary">GESTOR</span>
           </div>
         </div>
@@ -75,15 +76,18 @@ export function Sidebar({ onNavigate, onCloseMobile, mobileOpen = false }: Sideb
             type="button"
             onClick={onCloseMobile}
             aria-label="Fechar menu"
-            className="rounded-lg p-2 text-muted-foreground hover:bg-muted lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted lg:hidden"
           >
             <IconX size={20} />
           </button>
         )}
       </div>
 
-      <nav className="flex-1" aria-label="Navegação principal">
-        <ul className="space-y-1">
+      <nav
+        className="sidebar-scroll -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1"
+        aria-label="Navegação principal"
+      >
+        <ul className="space-y-1 pb-2">
           {visibleItems.map((item) => {
             const Icon = item.icon;
 
@@ -94,15 +98,15 @@ export function Sidebar({ onNavigate, onCloseMobile, mobileOpen = false }: Sideb
                   end={item.to === "/"}
                   onClick={onNavigate}
                   className={({ isActive }) =>
-                    `flex w-full items-center gap-4 rounded-lg px-4 py-3 text-sm font-medium transition-all ${
+                    `flex min-h-10 w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium transition-all ${
                       isActive
                         ? "border border-primary/20 bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                     }`
                   }
                 >
-                  <Icon size={18} stroke={1.8} />
-                  {item.label}
+                  <Icon size={18} stroke={1.8} className="shrink-0" />
+                  <span className="truncate">{item.label}</span>
                 </NavLink>
               </li>
             );
@@ -110,7 +114,7 @@ export function Sidebar({ onNavigate, onCloseMobile, mobileOpen = false }: Sideb
         </ul>
       </nav>
 
-      <div className="mt-auto border-t border-border pt-4">
+      <div className="mt-2 shrink-0 border-t border-border pt-3">
         <div className="mb-3">
           <ThemeToggle />
         </div>
@@ -121,7 +125,7 @@ export function Sidebar({ onNavigate, onCloseMobile, mobileOpen = false }: Sideb
             onClick={() => setProfileOpen(true)}
             aria-label="Abrir meu perfil"
             title="Meu perfil"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-muted transition-colors hover:bg-primary/10 hover:text-primary"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted transition-colors hover:bg-primary/10 hover:text-primary"
           >
             <IconUser size={18} className="text-muted-foreground" />
           </button>
@@ -140,8 +144,9 @@ export function Sidebar({ onNavigate, onCloseMobile, mobileOpen = false }: Sideb
           </div>
 
           <button
+            type="button"
             onClick={() => void logout()}
-            className="text-muted-foreground transition-colors hover:text-destructive"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
             title="Sair"
             aria-label="Sair da conta"
           >

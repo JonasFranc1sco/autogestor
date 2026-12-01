@@ -1,14 +1,25 @@
 {
   "name": "autogestor-frontend",
+  "description": "Sistema de Gestão de Oficinas",
+  "author": "Autogestor <contato@autogestor.com>",
+  "homepage": "https://autogestor.com",
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "main": "./out/main/index.js",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "postinstall": "node node_modules/electron/install.js",
+    "dev": "electron-vite dev",
+    "dev:web": "vite",
+    "build": "tsc -b && electron-vite build",
+    "build:web": "tsc -b && vite build",
+    "package:linux": "pnpm build && electron-builder --linux && node scripts/publish-downloads.mjs",
+    "package:win": "pnpm build && electron-builder --win && node scripts/publish-downloads.mjs",
+    "package:all": "pnpm build && electron-builder --linux --win && node scripts/publish-downloads.mjs",
     "lint": "oxlint",
     "test:e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "electron-vite preview",
+    "preview:web": "vite preview"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -37,6 +48,9 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.4",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
     "oxlint": "^1.75.0",
     "typescript": "~6.0.2",
     "vite": "^8.2.0"

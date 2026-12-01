@@ -1,0 +1,28 @@
+appId: com.autogestor.app
+productName: Autogestor
+directories:
+  buildResources: public
+  output: release
+files:
+  - "out/**/*"
+  - "!out/renderer/downloads{,/**/*}"
+  - "!node_modules/**/*"
+  - "package.json"
+linux:
+  target:
+    - AppImage
+    - rpm
+    - deb
+  category: Office
+  artifactName: "Autogestor-Linux-${arch}.${ext}"
+  synopsis: "Sistema de Gestão de Oficinas"
+  maintainer: "Autogestor <contato@autogestor.com>"
+win:
+  target:
+    - nsis
+  artifactName: "Autogestor-Setup-${arch}.${ext}"
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true

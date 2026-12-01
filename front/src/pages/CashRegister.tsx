@@ -50,7 +50,7 @@ export default function CashRegisterPage() {
             Fechamento diário por forma de pagamento, maquininha e conta PIX
           </p>
         </div>
-        <div className="w-full max-w-xs">
+        <div className="w-full sm:max-w-xs">
           <FormField
             label="Data"
             type="date"
@@ -159,73 +159,77 @@ export default function CashRegisterPage() {
           {((data.by_machine ?? []).length > 0 || (data.by_pix_account ?? []).length > 0) && (
             <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
               {(data.by_machine ?? []).length > 0 && (
-                <div className="rounded-2xl border border-border bg-surface p-5">
+                <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
                   <h2 className="mb-4 flex items-center gap-2 font-semibold">
                     <IconCreditCard size={18} /> Resumo por maquininha
                   </h2>
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                        <th className="py-2">Maquininha</th>
-                        <th className="py-2 text-right">Qtd.</th>
-                        <th className="py-2 text-right">Bruto</th>
-                        <th className="py-2 text-right">Taxas</th>
-                        <th className="py-2 text-right">Líquido</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.by_machine.map((item) => (
-                        <tr
-                          key={item.machine_id}
-                          className="border-b border-border/50 last:border-0"
-                        >
-                          <td className="py-2 font-medium">{item.machine_name}</td>
-                          <td className="py-2 text-right">{item.count}</td>
-                          <td className="py-2 text-right">{formatCurrency(item.gross_total)}</td>
-                          <td className="py-2 text-right text-muted-foreground">
-                            -{formatCurrency(item.fees_total)}
-                          </td>
-                          <td className="py-2 text-right font-medium text-emerald-600 dark:text-emerald-400">
-                            {formatCurrency(item.net_total)}
-                          </td>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                          <th className="py-2 pr-3">Maquininha</th>
+                          <th className="py-2 pr-3 text-right">Qtd.</th>
+                          <th className="py-2 pr-3 text-right">Bruto</th>
+                          <th className="py-2 pr-3 text-right">Taxas</th>
+                          <th className="py-2 text-right">Líquido</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {data.by_machine.map((item) => (
+                          <tr
+                            key={item.machine_id}
+                            className="border-b border-border/50 last:border-0"
+                          >
+                            <td className="py-2 pr-3 font-medium">{item.machine_name}</td>
+                            <td className="py-2 pr-3 text-right whitespace-nowrap">{item.count}</td>
+                            <td className="py-2 pr-3 text-right whitespace-nowrap">{formatCurrency(item.gross_total)}</td>
+                            <td className="py-2 pr-3 text-right text-muted-foreground whitespace-nowrap">
+                              -{formatCurrency(item.fees_total)}
+                            </td>
+                            <td className="py-2 text-right font-medium text-emerald-600 whitespace-nowrap dark:text-emerald-400">
+                              {formatCurrency(item.net_total)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
 
               {(data.by_pix_account ?? []).length > 0 && (
-                <div className="rounded-2xl border border-border bg-surface p-5">
+                <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
                   <h2 className="mb-4 flex items-center gap-2 font-semibold">
                     <IconQrcode size={18} /> Resumo por conta PIX
                   </h2>
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                        <th className="py-2">Conta PIX</th>
-                        <th className="py-2 text-right">Qtd.</th>
-                        <th className="py-2 text-right">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.by_pix_account.map((item) => (
-                        <tr
-                          key={item.pix_account_id}
-                          className="border-b border-border/50 last:border-0"
-                        >
-                          <td className="py-2">
-                            <div className="font-medium">{item.pix_account_name}</div>
-                            <div className="text-xs text-muted-foreground">{item.pix_key}</div>
-                          </td>
-                          <td className="py-2 text-right">{item.count}</td>
-                          <td className="py-2 text-right font-medium">
-                            {formatCurrency(item.total)}
-                          </td>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                          <th className="py-2 pr-3">Conta PIX</th>
+                          <th className="py-2 pr-3 text-right">Qtd.</th>
+                          <th className="py-2 text-right">Total</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {data.by_pix_account.map((item) => (
+                          <tr
+                            key={item.pix_account_id}
+                            className="border-b border-border/50 last:border-0"
+                          >
+                            <td className="py-2 pr-3">
+                              <div className="font-medium">{item.pix_account_name}</div>
+                              <div className="text-xs text-muted-foreground">{item.pix_key}</div>
+                            </td>
+                            <td className="py-2 pr-3 text-right whitespace-nowrap">{item.count}</td>
+                            <td className="py-2 text-right font-medium whitespace-nowrap">
+                              {formatCurrency(item.total)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </section>

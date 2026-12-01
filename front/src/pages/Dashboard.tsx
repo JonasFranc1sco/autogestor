@@ -109,7 +109,7 @@ export default function Dashboard() {
 
       <section className="mb-8" aria-label="Ações rápidas">
         <h2 className="mb-4 text-sm font-semibold text-muted-foreground">Ações Rápidas</h2>
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (
@@ -117,14 +117,14 @@ export default function Dashboard() {
                 key={action.title}
                 type="button"
                 onClick={() => navigate(action.to, { state: { openCreate: true } })}
-                className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
+                className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 sm:gap-3 sm:p-4"
               >
-                <div className="rounded-xl bg-primary/10 p-2.5 text-primary">
+                <div className="shrink-0 rounded-xl bg-primary/10 p-2 text-primary sm:p-2.5">
                   <Icon size={20} stroke={1.8} />
                 </div>
-                <div>
-                  <p className="text-sm font-semibold">{action.title}</p>
-                  <p className="text-xs text-muted-foreground">Cadastrar</p>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{action.title}</p>
+                  <p className="truncate text-xs text-muted-foreground">Cadastrar</p>
                 </div>
               </button>
             );
@@ -166,7 +166,7 @@ export default function Dashboard() {
                         {order.vehicle_plate ?? "Sem placa"} · {formatDate(order.created_at)}
                       </p>
                     </div>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusClasses[order.status as ServiceOrderStatus] ?? ""}`}>
+                    <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${statusClasses[order.status as ServiceOrderStatus] ?? ""}`}>
                       {STATUS_LABELS[order.status as ServiceOrderStatus] ?? order.status}
                     </span>
                   </button>

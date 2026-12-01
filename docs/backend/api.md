@@ -7,309 +7,179 @@
 | Ambiente | URL |
 |----------|-----|
 | Desenvolvimento | `http://localhost:8000` |
-| Produção | `https://api.autogestor.com.br` |
+| Produção | URL configurada no domínio/VPS |
 
 ---
 
 ## Autenticação
 
-JWT via SimpleJWT. Access token (5 min) no header, refresh token (7 dias) em cookie httponly.
+JWT via SimpleJWT. Access token (5 min) no header `Authorization` e refresh token (7 dias) em cookie `HttpOnly`.
 
-```
+```http
 Content-Type: application/json
 Authorization: Bearer <access_token>
 ```
 
 ---
 
-## Endpoints
+## Autenticação, Perfil e Usuários
 
-### Auth — Login
-
-```
-POST /api/auth/login/
-```
-
-**Request:**
-```json
-{ "email": "usuario@email.com", "password": "senha123" }
-```
-
-**Response (200):**
-```json
-{ "access": "eyJ..." }
+### Auth
+```text
+POST /api/auth/login/                  — Login ({ email, password } → { access } + cookie refresh_token)
+POST /api/auth/register/               — Criar oficina + usuário ADMIN ({ workshop, full_name, email, password })
+POST /api/auth/refresh/                — Renovar access token via cookie refresh_token (rotação automática)
+POST /api/auth/logout/                 — Blacklist do refresh token e remoção do cookie (205 Reset Content)
+POST /api/auth/password-reset/         — Solicitar link de redefinição por e-mail (sempre 200)
+POST /api/auth/password-reset/confirm/ — Redefinir senha com uid + token (válido por 24h)
 ```
 
----
+### Profile e Users
+```text
+GET    /api/profile/                  — Dados do usuário autenticado + oficina
+PATCH  /api/profile/                  — Atualizar nome
+POST   /api/profile/change-password/  — Alterar senha (invalida tokens anteriores)
 
-### Auth — Refresh
-
-```
-POST /api/auth/refresh/
-```
-
-Cookie `refresh_token` enviado automaticamente.
-
-**Response (200):**
-```json
-{ "access": "eyJ..." }
+GET    /api/users/                    — Listar usuários (IsManagerOrAdmin)
+POST   /api/users/                    — Criar usuário (IsAdmin)
+GET    /api/users/{id}/               — Detalhes (IsOwnerOrAdmin)
+PUT    /api/users/{id}/               — Atualizar (IsOwnerOrAdmin)
+DELETE /api/users/{id}/               — Soft delete + blacklist dos tokens do usuário (IsAdmin)
 ```
 
 ---
 
-### Auth — Registro (nova oficina)
+## Oficina, Dashboard e Utilitários
 
-```
-POST /api/auth/register/
-```
+```text
+GET    /api/workshop/       — Dados da oficina do usuário autenticado
+PATCH  /api/workshop/       — Atualizar dados da oficina (IsManagerOrAdmin)
+POST   /api/workshop/logo/  — Enviar/substituir logotipo (JPG/PNG/SVG, máx. 5 MB, IsManagerOrAdmin)
+DELETE /api/workshop/logo/  — Remover logotipo (IsManagerOrAdmin)
 
-Cria a oficina e o usuário administrador (owner), retornando os mesmos
-tokens do login.
-
-**Request:**
-```json
-{
-  "workshop": { "name": "Oficina Nova", "cnpj": "12.345.678/0001-90" },
-  "full_name": "Maria Dona",
-  "email": "maria@oficinanova.com",
-  "password": "senhaForte123"
-}
-```
-
-**Response (201):**
-```json
-{ "access": "eyJ..." }
+GET    /api/dashboard/      — Contadores (OS abertas/andamento/mês, clientes, veículos), faturamento, OS recentes e estoque baixo
+GET    /api/utils/cep/?cep=01310100 — Consulta de CEP (BrasilAPI/ViaCEP, throttle: lookup)
 ```
 
 ---
 
-### Auth — Logout
+## Cadastros e Estoque
 
-```
-POST /api/auth/logout/
-```
+Todos seguem CRUD padrão REST (`GET /`, `POST /`, `GET /{id}/`, `PUT/PATCH /{id}/`, `DELETE /{id}/` com soft delete):
 
-Usa o cookie `refresh_token` automaticamente (o body `{ "refresh": "..." }`
-ainda é aceito como alternativa). Invalida o token na blacklist e limpa o
-cookie.
-
-**Response:** `205 Reset Content`
-
----
-
-### Profile
-
-```
-GET  /api/profile/            — Obter perfil (inclui dados da oficina)
-PATCH /api/profile/           — Atualizar nome
-POST /api/profile/change-password/ — Alterar senha
-```
+- **`/api/clients/`** — Clientes PF/PJ + endereço (`search` por nome, documento, telefone, e-mail).
+- **`/api/vehicles/`** — Veículos (`search` por placa, marca, modelo, proprietário; filtro `?owner=<id>`).
+  - `GET /api/vehicles/{id}/service-orders/` — Histórico de ordens de serviço do veículo.
+- **`/api/employees/`** — Funcionários / mecânicos (Admin/Gerente para escrita).
+- **`/api/products/`** — Produtos (`cost_price` e `margin_percentage` ocultos fora de Admin/Gerente).
+- **`/api/services/`** — Catálogo de serviços (Admin/Gerente para escrita).
+- **`/api/stock-movements/`** — `GET` (filtros `product`, `movement_type`) e `POST` (entrada `IN`, saída `OUT` ou ajuste `ADJUST` — Admin/Gerente).
 
 ---
 
-### Users
+## Ordens de Serviço
 
-```
-GET    /api/users/          — Listar (IsManager)
-POST   /api/users/          — Criar (IsAdmin)
-GET    /api/users/{id}/     — Detalhes (IsOwnerOrAdmin)
-PUT    /api/users/{id}/     — Atualizar (IsOwnerOrAdmin)
-DELETE /api/users/{id}/     — Soft delete (IsAdmin)
-```
+```text
+GET    /api/service-orders/                        — Listar (filtros: status, vehicle_brand, vehicle_model, mechanic, search)
+POST   /api/service-orders/                        — Criar OS com serviços e peças
+GET    /api/service-orders/{id}/                   — Detalhe completo (itens, pagamentos, saldo, eventos, hodômetro)
+PATCH  /api/service-orders/{id}/                   — Editar itens, observações, hodômetro e desconto
+DELETE /api/service-orders/{id}/                   — Remover (Admin/Gerente)
 
----
+POST   /api/service-orders/{id}/change-status/     — Transição de status ({ "status": "IN_PROGRESS" })
+POST   /api/service-orders/{id}/discount/          — Aplicar/atualizar desconto na OS ({ "discount": "50.00" })
 
-### Workshop
+GET    /api/service-orders/{id}/payments/          — Listar pagamentos da OS
+POST   /api/service-orders/{id}/payments/          — Registrar pagamento único ou em lote (com desconto opcional)
+DELETE /api/service-orders/{id}/payments/{pid}/    — Estornar pagamento (Admin/Gerente)
 
-```
-GET   /api/workshop/ — Dados da oficina do usuário autenticado
-PATCH /api/workshop/ — Atualizar dados da oficina (IsManagerOrAdmin)
-```
-
----
-
-### Dashboard
-
-```
-GET /api/dashboard/ — Indicadores da oficina
+GET    /api/service-orders/{id}/attachments/                  — Listar anexos
+POST   /api/service-orders/{id}/attachments/                  — Upload multipart (JPG/PNG/WEBP/PDF, máx. 10 MB)
+GET    /api/service-orders/{id}/attachments/{aid}/download/   — Download autenticado do anexo
+DELETE /api/service-orders/{id}/attachments/{aid}/            — Remover anexo
 ```
 
-**Response (200):**
+**Transições válidas de status:**
+- `OPEN → IN_PROGRESS | WAITING_PARTS | WAITING_CLIENT | CANCELLED`
+- `IN_PROGRESS → WAITING_PARTS | WAITING_CLIENT | DONE | CANCELLED`
+- `WAITING_PARTS / WAITING_CLIENT → IN_PROGRESS | CANCELLED`
+- `DONE` e `CANCELLED` são terminais.
+
+**Exemplo de pagamento em lote na OS (`POST /api/service-orders/{id}/payments/`):**
 ```json
 {
-  "counts": {
-    "open_service_orders": 3,
-    "in_progress_service_orders": 2,
-    "done_this_month": 10,
-    "clients": 45,
-    "vehicles": 52
-  },
-  "revenue_this_month": "4500.00",
-  "recent_service_orders": [ ... ],
-  "low_stock_products": [ ... ]
+  "discount": "20.00",
+  "payments": [
+    {
+      "method": "PIX",
+      "amount": "150.00",
+      "pix_account_id": "<uuid-conta-pix>"
+    },
+    {
+      "method": "CREDIT",
+      "amount": "230.00",
+      "machine_id": "<uuid-maquininha>",
+      "installments": 3,
+      "notes": "NSU 123456"
+    }
+  ]
 }
 ```
+*(Também aceita payload de pagamento único diretamente na raiz com `method`, `amount`, `machine_id`, `pix_account_id`, `installments`, `discount` e `notes`.)*
 
 ---
 
-### Ordens de Serviço — transição de status
+## Pagamentos, Caixa, Agenda e Relatórios
 
+### Configurações de Pagamento (`payments`)
+```text
+GET/POST/PATCH/DELETE /api/payment-machines/  — Maquininhas e matriz de taxas (débito, crédito 1x–24x, PIX QR Code)
+GET/POST/PATCH/DELETE /api/pix-accounts/      — Contas/chaves PIX da oficina
 ```
-POST /api/service-orders/{id}/change-status/
+*(Leitura para usuários autenticados; escrita restrita a `CanManagePaymentSettings` — Admin/Gerente.)*
+
+### Caixa Diário
+```text
+GET /api/cash-register/?date=YYYY-MM-DD
 ```
-
-**Request:**
-```json
-{ "status": "IN_PROGRESS" }
-```
-
-Transições válidas: `OPEN → IN_PROGRESS | WAITING_PARTS | WAITING_CLIENT | CANCELLED`,
-`IN_PROGRESS → WAITING_PARTS | WAITING_CLIENT | DONE | CANCELLED`,
-`WAITING_* → IN_PROGRESS | CANCELLED`. `DONE` e `CANCELLED` são terminais.
-
----
-
-### Estoque
-
-```
-GET  /api/stock-movements/        — Listar movimentações (filtros: product, movement_type)
-POST /api/stock-movements/        — Registrar entrada/saída/ajuste (Admin/Gerente)
-```
-
----
-
-### Pagamentos da OS
-
-```
-GET    /api/service-orders/{id}/payments/          — Listar pagamentos
-POST   /api/service-orders/{id}/payments/          — Registrar pagamento (método, amount)
-DELETE /api/service-orders/{id}/payments/{pid}/    — Estornar (Admin/Gerente)
-```
-
-O valor do pagamento não pode exceder o saldo da OS.
-
----
-
-### Caixa diário
-
-```
-GET /api/cash-register/?date=YYYY-MM-DD — Resumo por forma de pagamento
-```
-
----
-
-### Histórico
-
-```
-GET /api/vehicles/{id}/service-orders/ — Ordens de serviço do veículo
-```
-
-A timeline (`events`) e os totais (`paid_total`, `balance`, `odometer`) vêm
-no detalhe da OS.
-
----
+Retorna `total` (bruto), `total_fees` (taxas de maquininha), `net_total` (líquido), `payments_count`, detalhamento por forma (`methods`), por maquininha (`by_machine`) e por conta PIX (`by_pix_account`).
 
 ### Agenda
-
+```text
+GET    /api/appointments/                    — Listar (filtros: date_from, date_to, status, client, mechanic, search)
+POST   /api/appointments/                    — Criar agendamento
+PATCH  /api/appointments/{id}/               — Atualizar
+DELETE /api/appointments/{id}/               — Remover (Admin/Gerente)
+POST   /api/appointments/{id}/change-status/ — COMPLETED | NO_SHOW | CANCELLED
 ```
-GET    /api/appointments/       — Listar (filtros: date_from, date_to, status, client, mechanic)
-POST   /api/appointments/       — Criar agendamento
-PATCH  /api/appointments/{id}/  — Atualizar
-DELETE /api/appointments/{id}/  — Remover (Admin/Gerente)
-POST   /api/appointments/{id}/change-status/ — Realizado | Não compareceu | Cancelado
-```
 
----
-
-### Relatórios
-
-```
+### Relatórios Gerenciais
+```text
 GET /api/reports/?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD
 ```
-
-Resumo do período (ordens, faturamento, recebido), top serviços/peças,
-produtividade por mecânico e recebimentos por forma de pagamento (Admin/Gerente).
+Retorna resumo do período (ordens, faturamento, bruto/taxas/líquido recebidos), top serviços, top peças, produtividade por mecânico e recebimentos por forma de pagamento (`IsManagerOrAdmin`).
 
 ---
 
-### Anexos da OS
+## OpenAPI (Somente Desenvolvimento)
 
-```
-GET    /api/service-orders/{id}/attachments/        — Listar anexos
-POST   /api/service-orders/{id}/attachments/        — Enviar arquivo (multipart, máx. 10 MB)
-DELETE /api/service-orders/{id}/attachments/{aid}/   — Remover anexo
-```
+Quando `DEBUG=True`, a documentação interativa fica disponível em:
 
-Formatos aceitos: JPG, PNG, WEBP e PDF.
-
----
-
-### Recuperação de senha
-
-```
-POST /api/auth/password-reset/          — Solicita link por e-mail (sempre 200)
-POST /api/auth/password-reset/confirm/  — Redefine com uid + token (válido por 24h)
+```text
+GET /api/schema/  — Esquema OpenAPI 3
+GET /api/docs/    — Swagger UI
 ```
 
----
-
-### Consulta de CEP
-
-```
-GET /api/utils/cep/?cep=01310100 — Endereço pelo CEP (BrasilAPI/ViaCEP)
-```
-
-Gratuito e sem configuração; retorna `street`, `neighborhood`, `city`, `state`.
-
----
-
-### OpenAPI
-
-```
-GET /api/schema/ — Esquema OpenAPI
-GET /api/docs/   — Interface Swagger
-```
+Em produção (`DEBUG=False`), essas rotas não são registradas.
 
 ---
 
 ## Paginação e Busca
 
-Todas as listas usam paginação por página:
+Todas as listagens usam `DefaultPagination` (padrão 20 itens por página, até `page_size=200`):
 
 ```json
 { "count": 120, "next": "...", "previous": null, "results": [ ... ] }
 ```
 
-Parâmetros: `page`, `page_size` (máx. 200), `search`, `ordering` e filtros
-por campo (ex: `?status=OPEN`, `?client=<id>`).
-
----
-
-## Tabela Resumo
-
-| Método | Rota | Auth | Descrição |
-|--------|------|------|-----------|
-| POST | `/api/auth/login/` | Não | Login |
-| POST | `/api/auth/register/` | Não | Cadastrar oficina |
-| POST | `/api/auth/refresh/` | Cookie | Renovar token |
-| POST | `/api/auth/logout/` | JWT + Cookie | Logout |
-| GET | `/api/profile/` | JWT | Perfil |
-| PATCH | `/api/profile/` | JWT | Atualizar perfil |
-| POST | `/api/profile/change-password/` | JWT | Alterar senha |
-| GET | `/api/workshop/` | JWT | Dados da oficina |
-| GET | `/api/dashboard/` | JWT | Indicadores da oficina |
-| GET | `/api/stock-movements/` | JWT | Movimentações de estoque |
-| POST | `/api/stock-movements/` | Admin/Gerente | Registrar movimentação |
-| GET | `/api/cash-register/` | JWT | Caixa diário |
-| GET | `/api/vehicles/{id}/service-orders/` | JWT | Histórico do veículo |
-| GET | `/api/appointments/` | JWT | Listar agendamentos |
-| POST | `/api/appointments/` | JWT | Criar agendamento |
-| GET | `/api/reports/` | Admin/Gerente | Relatórios gerenciais |
-| GET | `/api/schema/` | JWT | Esquema OpenAPI |
-| GET | `/api/docs/` | JWT | Swagger UI |
-| POST | `/api/auth/password-reset/` | Não | Recuperação de senha |
-| GET | `/api/users/` | IsManager | Listar |
-| POST | `/api/users/` | IsAdmin | Criar |
-| GET | `/api/users/{id}/` | IsOwnerOrAdmin | Detalhes |
-| PUT | `/api/users/{id}/` | IsOwnerOrAdmin | Atualizar |
-| DELETE | `/api/users/{id}/` | IsAdmin | Soft delete |
+Parâmetros suportados: `page`, `page_size`, `search`, `ordering` e filtros específicos de cada recurso.

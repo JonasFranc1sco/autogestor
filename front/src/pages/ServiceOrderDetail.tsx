@@ -364,20 +364,20 @@ export default function ServiceOrderDetailPage() {
     <main className="flex-1 overflow-y-auto p-4 sm:p-6">
       <div className="mx-auto max-w-5xl rounded-2xl border border-border bg-surface shadow-sm">
         {/* 1. CABEÇALHO DA FICHA DA OS */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-5 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:p-5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => navigate("/os")}
               aria-label="Voltar para ordens de serviço"
-              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <IconArrowLeft size={18} />
             </button>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="text-xl font-semibold">OS #{order.number}</h1>
-                <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_CLASSES[order.status]}`}>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-semibold sm:text-xl">OS #{order.number}</h1>
+                <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${STATUS_CLASSES[order.status]}`}>
                   {STATUS_LABELS[order.status]}
                 </span>
               </div>
@@ -485,8 +485,8 @@ export default function ServiceOrderDetailPage() {
           ) : editing && canEditItems ? (
             <div className="space-y-3">
               {serviceRows.map((row) => (
-                <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg border border-border/50 p-3 sm:grid-cols-12">
-                  <div className="sm:col-span-4">
+                <div key={row.key} className="grid grid-cols-1 gap-3 rounded-lg border border-border/50 p-3 sm:grid-cols-2 lg:grid-cols-12">
+                  <div className="lg:col-span-4">
                     <SearchableSelect
                       label="Catálogo"
                       optional={canManageCatalogServices}
@@ -517,7 +517,7 @@ export default function ServiceOrderDetailPage() {
                     />
                   </div>
                   {canManageCatalogServices && !row.service_id && (
-                    <div className="sm:col-span-4">
+                    <div className="lg:col-span-4">
                       <FormField
                         label="Nome do serviço"
                         value={row.service_name}
@@ -531,7 +531,7 @@ export default function ServiceOrderDetailPage() {
                       />
                     </div>
                   )}
-                  <div className={row.service_id || !canManageCatalogServices ? "sm:col-span-3" : "sm:col-span-4"}>
+                  <div className={row.service_id || !canManageCatalogServices ? "lg:col-span-3" : "lg:col-span-4"}>
                     <SearchableSelect
                       label="Mecânico"
                       optional
@@ -550,7 +550,7 @@ export default function ServiceOrderDetailPage() {
                       placeholder="Selecione o mecânico..."
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="lg:col-span-2">
                     <FormField
                       label="Preço (R$)"
                       value={row.price}
@@ -564,7 +564,7 @@ export default function ServiceOrderDetailPage() {
                       }
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="lg:col-span-2">
                     <FormField
                       label="Desconto (R$)"
                       value={row.discount}
@@ -578,7 +578,7 @@ export default function ServiceOrderDetailPage() {
                       }
                     />
                   </div>
-                  <div className="flex items-end sm:col-span-1">
+                  <div className="flex items-end justify-end lg:col-span-1">
                     <button
                       type="button"
                       onClick={() => setServiceRows((rows) => rows.filter((item) => item.key !== row.key))}
@@ -592,28 +592,30 @@ export default function ServiceOrderDetailPage() {
               ))}
             </div>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="py-2">Serviço</th>
-                  <th className="py-2">Mecânico</th>
-                  <th className="py-2 text-right">Preço</th>
-                  <th className="py-2 text-right">Desconto</th>
-                  <th className="py-2 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(order.services ?? []).map((item) => (
-                  <tr key={item.id} className="border-b border-border/50 last:border-0">
-                    <td className="py-2">{item.service?.name ?? "Serviço"}</td>
-                    <td className="py-2 text-muted-foreground">{item.mechanic?.name ?? "—"}</td>
-                    <td className="py-2 text-right">{formatCurrency(item.price)}</td>
-                    <td className="py-2 text-right">{formatCurrency(item.discount ?? 0)}</td>
-                    <td className="py-2 text-right font-medium">{formatCurrency(item.total_price ?? 0)}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="py-2 pr-3">Serviço</th>
+                    <th className="py-2 pr-3">Mecânico</th>
+                    <th className="py-2 pr-3 text-right">Preço</th>
+                    <th className="py-2 pr-3 text-right">Desconto</th>
+                    <th className="py-2 text-right">Total</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(order.services ?? []).map((item) => (
+                    <tr key={item.id} className="border-b border-border/50 last:border-0">
+                      <td className="py-2 pr-3">{item.service?.name ?? "Serviço"}</td>
+                      <td className="py-2 pr-3 text-muted-foreground">{item.mechanic?.name ?? "—"}</td>
+                      <td className="py-2 pr-3 text-right whitespace-nowrap">{formatCurrency(item.price)}</td>
+                      <td className="py-2 pr-3 text-right whitespace-nowrap">{formatCurrency(item.discount ?? 0)}</td>
+                      <td className="py-2 text-right font-medium whitespace-nowrap">{formatCurrency(item.total_price ?? 0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 
@@ -642,8 +644,8 @@ export default function ServiceOrderDetailPage() {
           ) : editing && canEditItems ? (
             <div className="space-y-3">
               {productRows.map((row) => (
-                <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg border border-border/50 p-3 sm:grid-cols-12">
-                  <div className="sm:col-span-3">
+                <div key={row.key} className="grid grid-cols-1 gap-3 rounded-lg border border-border/50 p-3 sm:grid-cols-2 lg:grid-cols-12">
+                  <div className="lg:col-span-3">
                     <SearchableSelect
                       label="Produto"
                       value={row.product_id || null}
@@ -672,7 +674,7 @@ export default function ServiceOrderDetailPage() {
                       }}
                     />
                   </div>
-                  <div className="sm:col-span-3">
+                  <div className="lg:col-span-3">
                     <SearchableSelect
                       label="Vendedor (Atendente)"
                       optional
@@ -691,7 +693,7 @@ export default function ServiceOrderDetailPage() {
                       placeholder="Selecione o vendedor..."
                     />
                   </div>
-                  <div className="sm:col-span-1">
+                  <div className="lg:col-span-1">
                     <FormField
                       label="Qtd."
                       type="number"
@@ -706,7 +708,7 @@ export default function ServiceOrderDetailPage() {
                       }
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="lg:col-span-2">
                     <FormField
                       label="Preço (R$)"
                       value={row.price}
@@ -720,7 +722,7 @@ export default function ServiceOrderDetailPage() {
                       }
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="lg:col-span-2">
                     <FormField
                       label="Desconto (R$)"
                       value={row.discount}
@@ -734,7 +736,7 @@ export default function ServiceOrderDetailPage() {
                       }
                     />
                   </div>
-                  <div className="flex items-end sm:col-span-1">
+                  <div className="flex items-end justify-end lg:col-span-1">
                     <button
                       type="button"
                       onClick={() => setProductRows((rows) => rows.filter((item) => item.key !== row.key))}
@@ -748,30 +750,32 @@ export default function ServiceOrderDetailPage() {
               ))}
             </div>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="py-2">Produto</th>
-                  <th className="py-2">Vendedor</th>
-                  <th className="py-2 text-right">Qtd.</th>
-                  <th className="py-2 text-right">Preço</th>
-                  <th className="py-2 text-right">Desconto</th>
-                  <th className="py-2 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(order.products ?? []).map((item) => (
-                  <tr key={item.id} className="border-b border-border/50 last:border-0">
-                    <td className="py-2">{item.product?.name ?? "Produto"}</td>
-                    <td className="py-2 text-muted-foreground">{item.seller?.full_name ?? "—"}</td>
-                    <td className="py-2 text-right">{item.quantity}</td>
-                    <td className="py-2 text-right">{formatCurrency(item.price)}</td>
-                    <td className="py-2 text-right">{formatCurrency(item.discount ?? 0)}</td>
-                    <td className="py-2 text-right font-medium">{formatCurrency(item.total_price ?? 0)}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="py-2 pr-3">Produto</th>
+                    <th className="py-2 pr-3">Vendedor</th>
+                    <th className="py-2 pr-3 text-right">Qtd.</th>
+                    <th className="py-2 pr-3 text-right">Preço</th>
+                    <th className="py-2 pr-3 text-right">Desconto</th>
+                    <th className="py-2 text-right">Total</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(order.products ?? []).map((item) => (
+                    <tr key={item.id} className="border-b border-border/50 last:border-0">
+                      <td className="py-2 pr-3">{item.product?.name ?? "Produto"}</td>
+                      <td className="py-2 pr-3 text-muted-foreground">{item.seller?.full_name ?? "—"}</td>
+                      <td className="py-2 pr-3 text-right whitespace-nowrap">{item.quantity}</td>
+                      <td className="py-2 pr-3 text-right whitespace-nowrap">{formatCurrency(item.price)}</td>
+                      <td className="py-2 pr-3 text-right whitespace-nowrap">{formatCurrency(item.discount ?? 0)}</td>
+                      <td className="py-2 text-right font-medium whitespace-nowrap">{formatCurrency(item.total_price ?? 0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 
@@ -1004,7 +1008,7 @@ export default function ServiceOrderDetailPage() {
                         <button
                           type="button"
                           onClick={() => void handleOpenAttachment(attachment)}
-                          className="font-medium text-primary hover:underline text-left"
+                          className="block max-w-full truncate text-left font-medium text-primary hover:underline"
                         >
                           {attachment.description ?? "Anexo"}
                         </button>
@@ -1056,7 +1060,7 @@ export default function ServiceOrderDetailPage() {
 
         {/* 6. RODAPÉ INTEGRADO DE AÇÕES / TRANSIÇÕES DE STATUS */}
         {(editing || transitions.length > 0) && (
-          <div className="flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-border bg-muted/20 px-6 py-4">
+          <div className="flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-border bg-muted/20 px-4 py-3 sm:px-6 sm:py-4">
             {editing ? (
               <>
                 <Button variant="outline" onClick={() => void load().then(() => setEditing(false))}>

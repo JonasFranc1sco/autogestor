@@ -507,47 +507,60 @@ export default function ServiceOrdersPage() {
           </p>
         ) : (
           <>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="px-4 py-3">OS</th>
-                  <th className="px-4 py-3">Cliente</th>
-                  <th className="px-4 py-3">Placa</th>
-                  <th className="px-4 py-3 max-md:hidden">Veículo</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 max-lg:hidden">Data</th>
-                  <th className="px-4 py-3 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((order) => (
-                  <tr
-                    key={order.id}
-                    onClick={() => navigate(`/os/${order.id}`)}
-                    className="cursor-pointer border-b border-border/50 last:border-0 hover:bg-foreground/[0.02]"
-                  >
-                    <td className="px-4 py-3">
-                      <p className="font-medium">#{order.number}</p>
-                    </td>
-                    <td className="px-4 py-3">{order.client.name}</td>
-                    <td className="px-4 py-3 text-muted-foreground max-md:hidden">
-                      {order.vehicle.license_plate}
-                    </td>
-                    
-                    <td className="px-4 py-3 text-muted-foreground max-md:hidden">
-                      {order.vehicle.model}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_CLASSES[order.status]}`}>
-                        {STATUS_LABELS[order.status]}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground max-lg:hidden">{formatDate(order.created_at)}</td>
-                    <td className="px-4 py-3 text-right font-medium">{formatCurrency(order.total_price)}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="px-4 py-3">OS</th>
+                    <th className="px-4 py-3">Cliente</th>
+                    <th className="px-4 py-3 max-md:hidden">Placa</th>
+                    <th className="px-4 py-3 max-md:hidden">Veículo</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 max-lg:hidden">Data</th>
+                    <th className="px-4 py-3 text-right">Total</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {orders.map((order) => (
+                    <tr
+                      key={order.id}
+                      onClick={() => navigate(`/os/${order.id}`)}
+                      className="cursor-pointer border-b border-border/50 last:border-0 hover:bg-foreground/[0.02]"
+                    >
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <p className="font-medium">#{order.number}</p>
+                        <p className="text-xs text-muted-foreground md:hidden">
+                          {order.vehicle.license_plate ?? "Sem placa"}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium sm:font-normal">{order.client.name}</p>
+                        <p className="text-xs text-muted-foreground md:hidden">
+                          {order.vehicle.model}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-md:hidden">
+                        {order.vehicle.license_plate}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground max-md:hidden">
+                        {order.vehicle.model}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_CLASSES[order.status]}`}>
+                          {STATUS_LABELS[order.status]}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-lg:hidden">
+                        {formatDate(order.created_at)}
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium whitespace-nowrap">
+                        {formatCurrency(order.total_price)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               currentPage={page}
               totalCount={totalCount}
@@ -633,10 +646,10 @@ export default function ServiceOrdersPage() {
               {serviceRows.map((row) => (
                 <div
                   key={row.key}
-                  className={`grid grid-cols-1 items-end gap-3 rounded-lg border border-border/50 p-3 ${
+                  className={`grid grid-cols-1 items-end gap-3 rounded-lg border border-border/50 p-3 sm:grid-cols-2 ${
                     row.service_id || !canManageCatalogServices
-                      ? "sm:grid-cols-[2fr_2fr_130px_130px_auto]"
-                      : "sm:grid-cols-[1.5fr_1.5fr_1.5fr_120px_120px_auto]"
+                      ? "lg:grid-cols-[2fr_2fr_130px_130px_auto]"
+                      : "lg:grid-cols-[1.5fr_1.5fr_1.5fr_120px_120px_auto]"
                   }`}
                 >
                   <div className="min-w-0">
@@ -756,7 +769,7 @@ export default function ServiceOrdersPage() {
                 return (
                   <div
                     key={row.key}
-                    className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border/50 p-3 sm:grid-cols-[2fr_2fr_90px_130px_130px_auto]"
+                    className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border/50 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_90px_130px_130px_auto]"
                   >
                     <div className="min-w-0">
                       <SearchableSelect
