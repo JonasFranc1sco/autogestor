@@ -2,9 +2,11 @@ appId: com.autogestor.app
 productName: Autogestor
 directories:
   buildResources: public
-  output: public/downloads
+  output: release
 files:
   - "out/**/*"
+  - "!out/renderer/downloads{,/**/*}"
+  - "!node_modules/**/*"
   - "package.json"
 linux:
   target:
