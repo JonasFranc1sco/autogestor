@@ -1,49 +1,58 @@
-# Frontend — Serviços
+# Frontend — Serviços, Contextos e Utilitários
 
 ---
 
-## api.ts
+## Camada HTTP (`src/services/api.ts`)
 
-Duas instâncias Axios:
-- `api` — Requisições autenticadas (interceptor anexa token)
-- `authApi` — Login/refresh (sem interceptor)
+Duas instâncias Axios configuradas com `baseURL = import.meta.env.VITE_API_URL || "http://localhost:8000"` e `withCredentials: true`:
 
-**baseURL:** `http://localhost:8000`
-**withCredentials:** `true`
-
-### Interceptors
-
-**Request:** Anexa `Authorization: Bearer <token>`
-
-**Response:** Se 401, chama refresh e retry automático
-
-### Refresh Dedup
-
-`refreshPromise` singleton — múltiplos 401s disparam uma única chamada de refresh.
+- **`api`:** requisições autenticadas. O interceptor de request injeta `Authorization: Bearer <token>`, e o interceptor de response trata `401` chamando `refreshAccessToken()` e reexecutando a requisição original uma vez (`_retry`).
+- **`authApi`:** utilizada para login e refresh (sem interceptor de retry).
+- **Deduplicação de refresh:** `refreshPromise` singleton garante que múltiplos `401` simultâneos disparem apenas um `POST /api/auth/refresh/`.
 
 ---
 
-## auth.service.ts
+## Módulos de Serviço (`src/services/`)
 
-- `login({ email, password })` → POST `/api/auth/login/`
-- `refresh()` → POST `/api/auth/refresh/`
+| Arquivo | Responsabilidade |
+|---------|------------------|
+| `api.ts` | Instâncias Axios (`api`, `authApi`), interceptors JWT e `refreshAccessToken()` |
+| `auth.service.ts` | `login()`, `register()`, `refresh()`, `logout()` |
+| `token.service.ts` | Armazenamento do access token em memória + observer (`subscribeToTokenChange`) |
+| `password.service.ts` | `updateProfile()`, `changePassword()`, `requestPasswordReset()`, `confirmPasswordReset()` |
+| `pagination.ts` | Tipagem `PaginatedResponse<T>`, `DEFAULT_PAGE_SIZE`, `getPageItems()` e `isInvalidPageError()` |
+| `dashboard.service.ts` | `getDashboard()` (indicadores, OS recentes e alertas de estoque baixo) |
+| `workshop.service.ts` | `getWorkshop()`, `updateWorkshop()`, `uploadWorkshopLogo()`, `removeWorkshopLogo()` |
+| `user.service.ts` | CRUD de usuários + labels de `UserRole` |
+| `client.service.ts` | CRUD de clientes (`getClients`, `getClientsPaginated`, `createClient`, `updateClient`, `deleteClient`) |
+| `vehicle.service.ts` | CRUD de veículos + histórico de OS por veículo |
+| `employee.service.ts` | CRUD de funcionários/mecânicos |
+| `product.service.ts` | CRUD de produtos |
+| `stock.service.ts` | Listagem e criação de movimentações de estoque (`IN`, `OUT`, `ADJUST`) |
+| `service.service.ts` | CRUD do catálogo de serviços |
+| `serviceOrder.service.ts` | CRUD de OS, `changeServiceOrderStatus()`, `updateServiceOrderDiscount()`, pagamentos (único/lote/estorno), anexos (listar/upload/download/remover) e labels/classes de status |
+| `payment.service.ts` | CRUD de `PaymentMachine` e `PixAccount`, labels de modalidades/chaves PIX e `calculatePaymentFeePreview()` (cálculo prévio de taxa e valor líquido no cliente) |
+| `cash.service.ts` | `getCashRegister(date)` (resumo bruto, taxas, líquido, por forma, por maquininha e por conta PIX) |
+| `report.service.ts` | `getReports(dateFrom, dateTo)` |
+| `appointment.service.ts` | CRUD de agendamentos e `changeAppointmentStatus()` |
+| `lookup.service.ts` | `getCep(cep)` (consulta de endereço via `/api/utils/cep/`) |
+
+*(As listas usadas em autocompletes usam `page_size=30` para respostas rápidas.)*
 
 ---
 
-## token.service.ts
+## Contextos (`src/contexts/`)
 
-Armazenamento em memória (não localStorage).
-
-- `getAccessToken()` — getter
-- `setAccessToken(token)` — setter + notifica subscribers
-- `subscribeToTokenChange(callback)` — pattern observer
+- **`AuthContext.tsx`:** gerencia `accessToken`, `user`, `isLoading`, `login()`, `logout()` e `refreshProfile()`. No carregamento inicial, tenta restaurar a sessão via cookie HttpOnly (`refresh()`) e carrega `/api/profile/`. Contexto memoizado com `useMemo` para evitar re-renders desnecessários.
+- **`ThemeContext.tsx`:** gerencia tema `light`/`dark`, persistência em `localStorage`, detecção de preferência do sistema e transição visual via View Transitions API.
 
 ---
 
-## AuthContext
+## Utilitários (`src/lib/`)
 
-- `accessToken` — token JWT atual
-- `setAccessToken(token)` — atualiza token
-- `isLoading` — true até restaurar sessão
-
-**Inicialização:** Chama `refresh()` para restaurar sessão do cookie.
+| Arquivo | Funções principais |
+|---------|--------------------|
+| `format.ts` | `formatCurrency()`, `formatDate()`, `formatDateTime()`, `parseDecimalValue()`, `tryParseDecimal()`, `tryParseDecimalNumber()` |
+| `masks.ts` | Máscaras e validações de CPF, CNPJ, telefone (E.164/local), CEP e placa (padrão antigo e Mercosul) |
+| `errors.ts` | `extractApiErrorMessage()` e `extractFieldErrors()` para traduzir respostas de erro DRF |
+| `utils.ts` | Helper `cn()` (`clsx` + `tailwind-merge`) |
