@@ -102,7 +102,8 @@ export interface PixAccountSummary {
 
 export interface Payment {
   id: string;
-  service_order: string;
+  service_order: string | null;
+  sale: string | null;
   method: PaymentMethod;
   method_label?: string;
   machine: PaymentMachineSummary | null;

@@ -17,6 +17,7 @@ import {
   IconSettings,
   IconUserCog,
   IconFileDollar,
+  IconShoppingCart,
 } from "@tabler/icons-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { type UserRole } from "@/services/user.service";
@@ -37,6 +38,7 @@ export function Sidebar({ onNavigate, onCloseMobile, mobileOpen = false }: Sideb
   const navItems: { icon: typeof IconHome; label: string; to: string; roles?: UserRole[] }[] = [
     { icon: IconHome, label: "Dashboard", to: "/dashboard" },
     { icon: IconClipboardList, label: "Ordens de Serviço", to: "/os" },
+    { icon: IconShoppingCart, label: "Vendas", to: "/vendas", roles: ["ADMIN", "MANAGER", "ATTENDANT"] },
     { icon: IconCalendar, label: "Agenda", to: "/agenda" },
     { icon: IconUsers, label: "Clientes", to: "/clientes", roles: ["ADMIN", "MANAGER", "ATTENDANT"] },
     { icon: IconCar, label: "Veículos", to: "/veiculos" },

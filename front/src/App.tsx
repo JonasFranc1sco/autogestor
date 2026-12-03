@@ -15,6 +15,8 @@ const ServicesPage = lazy(() => import("@/pages/Services"));
 const ServiceOrdersPage = lazy(() => import("@/pages/ServiceOrders"));
 const ServiceOrderDetailPage = lazy(() => import("@/pages/ServiceOrderDetail"));
 const ServiceOrderPrintPage = lazy(() => import("@/pages/ServiceOrderPrint"));
+const SalesPage = lazy(() => import("@/pages/Sales"));
+const SaleDetailPage = lazy(() => import("@/pages/SaleDetail"));
 const BudgetPage = lazy(() => import("@/pages/Budget"));
 const StockPage = lazy(() => import("@/pages/Stock"));
 const AgendaPage = lazy(() => import("@/pages/Agenda"));
@@ -92,6 +94,22 @@ function App() {
               />
               <Route path="/os" element={<ServiceOrdersPage />} />
               <Route path="/os/:id" element={<ServiceOrderDetailPage />} />
+              <Route
+                path="/vendas"
+                element={
+                  <ProtectedRoute roles={["ADMIN", "MANAGER", "ATTENDANT"]}>
+                    <SalesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/vendas/:id"
+                element={
+                  <ProtectedRoute roles={["ADMIN", "MANAGER", "ATTENDANT"]}>
+                    <SaleDetailPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/orcamento"
                 element={

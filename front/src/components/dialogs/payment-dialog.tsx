@@ -14,6 +14,8 @@ import {
   getPaymentMachines,
   getPixAccounts,
   PAYMENT_METHOD_LABELS,
+  type PaymentBatchPayload,
+  type PaymentCreatePayload,
   type PaymentMachine,
   type PaymentMethod,
   type PixAccount,
@@ -21,7 +23,6 @@ import {
 import {
   registerServiceOrderPayment,
   registerServiceOrderPaymentsBatch,
-  type ServiceOrder,
 } from "@/services/serviceOrder.service";
 import { extractApiErrorMessage } from "@/lib/errors";
 import { formatCurrency, parseDecimalValue, tryParseDecimal } from "@/lib/format";
@@ -37,10 +38,23 @@ interface PaymentEntryRow {
   notes: string;
 }
 
+export interface PayableRecord {
+  id: string;
+  discount?: string;
+  subtotal_price?: string;
+  total_price: string;
+  paid_total?: string;
+  services?: { total_price?: string | number }[];
+  products?: { total_price?: string | number }[];
+}
+
 interface PaymentDialogProps {
   open: boolean;
   onClose: () => void;
-  order: ServiceOrder;
+  order: PayableRecord;
+  entityLabel?: string;
+  onRegisterSingle?: (id: string, data: PaymentCreatePayload) => Promise<unknown>;
+  onRegisterBatch?: (id: string, data: PaymentBatchPayload) => Promise<unknown>;
   onSuccess: () => Promise<void> | void;
 }
 
@@ -50,7 +64,15 @@ function formatDecimalBR(value: number): string {
   return value.toFixed(2).replace(".", ",");
 }
 
-export function PaymentDialog({ open, onClose, order, onSuccess }: PaymentDialogProps) {
+export function PaymentDialog({
+  open,
+  onClose,
+  order,
+  entityLabel = "OS",
+  onRegisterSingle = registerServiceOrderPayment,
+  onRegisterBatch = registerServiceOrderPaymentsBatch,
+  onSuccess,
+}: PaymentDialogProps) {
   const [machines, setMachines] = useState<PaymentMachine[]>([]);
   const [pixAccounts, setPixAccounts] = useState<PixAccount[]>([]);
   const [discountInput, setDiscountInput] = useState("0,00");
@@ -249,7 +271,7 @@ export function PaymentDialog({ open, onClose, order, onSuccess }: PaymentDialog
 
     if (totalPayingNow > availableBalance + 0.001) {
       toast.error(
-        `O total dos pagamentos (${formatCurrency(totalPayingNow)}) excede o saldo da OS (${formatCurrency(availableBalance)}).`,
+        `O total dos pagamentos (${formatCurrency(totalPayingNow)}) excede o saldo da ${entityLabel} (${formatCurrency(availableBalance)}).`,
       );
       return;
     }
@@ -259,13 +281,13 @@ export function PaymentDialog({ open, onClose, order, onSuccess }: PaymentDialog
     setSaving(true);
     try {
       if (preparedPayments.length === 1) {
-        await registerServiceOrderPayment(order.id, {
+        await onRegisterSingle(order.id, {
           ...preparedPayments[0],
           ...(discountChanged ? { discount: parsedDiscount } : {}),
         });
         toast.success("Pagamento registrado com sucesso.");
       } else {
-        await registerServiceOrderPaymentsBatch(order.id, {
+        await onRegisterBatch(order.id, {
           ...(discountChanged ? { discount: parsedDiscount } : {}),
           payments: preparedPayments,
         });
@@ -300,7 +322,7 @@ export function PaymentDialog({ open, onClose, order, onSuccess }: PaymentDialog
                 <span>{formatCurrency(subtotal)}</span>
               </div>
               <div className="flex justify-between text-muted-foreground">
-                <span>Já pago na OS:</span>
+                <span>Já pago na {entityLabel}:</span>
                 <span>{formatCurrency(paidTotal)}</span>
               </div>
               <div className="flex justify-between border-t border-border/60 pt-1 font-semibold">
@@ -311,7 +333,7 @@ export function PaymentDialog({ open, onClose, order, onSuccess }: PaymentDialog
 
             <div>
               <FormField
-                label="Desconto na OS (R$)"
+                label={`Desconto na ${entityLabel} (R$)`}
                 optional
                 id="checkout-order-discount"
                 inputMode="decimal"
