@@ -26,6 +26,7 @@ import { VehicleFormDialog } from "@/components/dialogs/vehicle-form-dialog";
 import { formatDateTime } from "@/lib/format";
 import { maskCpfCnpj } from "@/lib/masks";
 import { extractApiErrorMessage, extractFieldErrors } from "@/lib/errors";
+import { useAuth } from "@/contexts/AuthContext";
 
 const statusClasses: Record<AppointmentStatus, string> = {
   SCHEDULED: "bg-status-open/10 text-status-open",
@@ -70,6 +71,9 @@ function toTimeInput(iso: string): string {
 }
 
 export default function AgendaPage() {
+  const { user } = useAuth();
+  const canCreateOrEdit = user?.role !== "MECHANIC";
+  const canDelete = user?.role === "ADMIN" || user?.role === "MANAGER";
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -268,7 +272,7 @@ export default function AgendaPage() {
       searchPlaceholder="Buscar por cliente ou placa..."
       searchValue={search}
       onSearchChange={setSearch}
-      onAdd={openCreate}
+      onAdd={canCreateOrEdit ? openCreate : undefined}
       addLabel="Novo Agendamento"
     >
       <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 max-w-xl">
@@ -305,94 +309,100 @@ export default function AgendaPage() {
           </p>
         ) : (
           <>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="px-4 py-3">Data/Hora</th>
-                  <th className="px-4 py-3">Cliente</th>
-                  <th className="px-4 py-3 max-md:hidden">Veículo</th>
-                  <th className="px-4 py-3 max-lg:hidden">Mecânico</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {appointments.map((appointment) => (
-                  <tr key={appointment.id} className="border-b border-border/50 last:border-0">
-                    <td className="px-4 py-3">
-                      <p className="font-medium">{formatDateTime(appointment.scheduled_at)}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {appointment.expected_duration_minutes} min
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium">{appointment.client.name}</p>
-                      <p className="text-xs text-muted-foreground md:hidden">
-                        {appointment.vehicle.license_plate ?? appointment.vehicle.model}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground max-md:hidden">
-                      {appointment.vehicle.license_plate ?? appointment.vehicle.model}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground max-lg:hidden">
-                      {appointment.mechanic?.name ?? "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusClasses[appointment.status]}`}>
-                        {APPOINTMENT_STATUS_LABELS[appointment.status]}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap justify-end gap-1">
-                        {(APPOINTMENT_STATUS_TRANSITIONS[appointment.status] ?? []).map((next) => {
-                          const action = statusActions[next];
-                          if (!action) return null;
-                          const Icon = action.icon;
-                          return (
-                            <button
-                              key={next}
-                              type="button"
-                              onClick={() => void handleStatusChange(appointment, next)}
-                              title={action.label}
-                              aria-label={`${action.label} agendamento de ${appointment.client.name}`}
-                              className={`rounded-lg p-2 transition-colors ${
-                                next === "CANCELLED"
-                                  ? "text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                  : "text-muted-foreground hover:bg-status-done/10 hover:text-status-done"
-                              }`}
-                            >
-                              <Icon size={16} />
-                            </button>
-                          );
-                        })}
-                        {appointment.status === "SCHEDULED" && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => openEdit(appointment)}
-                              title="Editar"
-                              aria-label={`Editar agendamento de ${appointment.client.name}`}
-                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                            >
-                              <IconPencil size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(appointment)}
-                              title="Remover"
-                              aria-label={`Remover agendamento de ${appointment.client.name}`}
-                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <IconTrash size={16} />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="px-4 py-3">Data/Hora</th>
+                    <th className="px-4 py-3">Cliente</th>
+                    <th className="px-4 py-3 max-md:hidden">Veículo</th>
+                    <th className="px-4 py-3 max-lg:hidden">Mecânico</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Ações</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {appointments.map((appointment) => (
+                    <tr key={appointment.id} className="border-b border-border/50 last:border-0">
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <p className="font-medium">{formatDateTime(appointment.scheduled_at)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {appointment.expected_duration_minutes} min
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-medium">{appointment.client.name}</p>
+                        <p className="text-xs text-muted-foreground md:hidden">
+                          {appointment.vehicle.license_plate ?? appointment.vehicle.model}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-md:hidden">
+                        {appointment.vehicle.license_plate ?? appointment.vehicle.model}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground max-lg:hidden">
+                        {appointment.mechanic?.name ?? "—"}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${statusClasses[appointment.status]}`}>
+                          {APPOINTMENT_STATUS_LABELS[appointment.status]}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="flex justify-end gap-1">
+                          {(APPOINTMENT_STATUS_TRANSITIONS[appointment.status] ?? []).map((next) => {
+                            const action = statusActions[next];
+                            if (!action) return null;
+                            const Icon = action.icon;
+                            return (
+                              <button
+                                key={next}
+                                type="button"
+                                onClick={() => void handleStatusChange(appointment, next)}
+                                title={action.label}
+                                aria-label={`${action.label} agendamento de ${appointment.client.name}`}
+                                className={`rounded-lg p-2 transition-colors ${
+                                  next === "CANCELLED"
+                                    ? "text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                    : "text-muted-foreground hover:bg-status-done/10 hover:text-status-done"
+                                }`}
+                              >
+                                <Icon size={16} />
+                              </button>
+                            );
+                          })}
+                          {appointment.status === "SCHEDULED" && (
+                            <>
+                              {canCreateOrEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => openEdit(appointment)}
+                                  title="Editar"
+                                  aria-label={`Editar agendamento de ${appointment.client.name}`}
+                                  className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                                >
+                                  <IconPencil size={16} />
+                                </button>
+                              )}
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(appointment)}
+                                  title="Remover"
+                                  aria-label={`Remover agendamento de ${appointment.client.name}`}
+                                  className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                >
+                                  <IconTrash size={16} />
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               currentPage={page}
               totalCount={totalCount}

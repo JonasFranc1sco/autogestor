@@ -1,6 +1,16 @@
 import { api } from "./api";
 import { DEFAULT_PAGE_SIZE, LIST_PAGE_SIZE, type Paginated } from "./pagination";
 import { type Address } from "./client.service";
+import {
+  PAYMENT_METHOD_LABELS,
+  type Payment,
+  type PaymentBatchPayload,
+  type PaymentCreatePayload,
+  type PaymentMethod,
+} from "./payment.service";
+
+export { PAYMENT_METHOD_LABELS, type PaymentMethod };
+export type ServiceOrderPayment = Payment;
 
 export type ServiceOrderStatus =
   | "OPEN"
@@ -26,6 +36,15 @@ export const STATUS_LABELS: Record<ServiceOrderStatus, string> = {
   WAITING_CLIENT: "Aguardando cliente",
   DONE: "Concluída",
   CANCELLED: "Cancelada",
+};
+
+export const STATUS_CLASSES: Record<ServiceOrderStatus, string> = {
+  OPEN: "bg-status-open/10 text-status-open",
+  IN_PROGRESS: "bg-status-progress/10 text-status-progress",
+  WAITING_PARTS: "bg-status-waiting/10 text-status-waiting",
+  WAITING_CLIENT: "bg-status-client/10 text-status-client",
+  DONE: "bg-status-done/10 text-status-done",
+  CANCELLED: "bg-status-cancelled/10 text-status-cancelled",
 };
 
 export interface ServiceOrderItemService {
@@ -78,26 +97,6 @@ export interface ServiceOrderEvent {
   created_at: string;
 }
 
-export interface ServiceOrderPayment {
-  id: string;
-  service_order: string;
-  method: PaymentMethod;
-  amount: string;
-  paid_at: string;
-  created_by_name: string | null;
-  created_at: string;
-}
-
-export type PaymentMethod = "CASH" | "PIX" | "CREDIT" | "DEBIT" | "TRANSFER";
-
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  CASH: "Dinheiro",
-  PIX: "PIX",
-  CREDIT: "Cartão de crédito",
-  DEBIT: "Cartão de débito",
-  TRANSFER: "Transferência",
-};
-
 export interface ServiceOrder {
   id: string;
   number: number;
@@ -119,9 +118,13 @@ export interface ServiceOrder {
   status: ServiceOrderStatus;
   description: string | null;
   observations: string | null;
+  subtotal_price?: string;
+  discount?: string;
   total_price: string;
   odometer?: number | null;
   paid_total?: string;
+  total_fees?: string;
+  net_paid_total?: string;
   balance?: string;
   services?: ServiceOrderItemService[];
   products?: ServiceOrderItemProduct[];
@@ -138,6 +141,7 @@ export interface ServiceOrderCreateData {
   vehicle_id: string;
   description?: string;
   observations?: string;
+  discount?: number | string;
   services?: {
     service_id?: string | null;
     service_name?: string;
@@ -224,9 +228,25 @@ export async function getServiceOrderPayments(id: string): Promise<ServiceOrderP
 
 export async function registerServiceOrderPayment(
   id: string,
-  data: { method: PaymentMethod; amount: string },
+  data: PaymentCreatePayload,
 ): Promise<ServiceOrderPayment> {
   const response = await api.post<ServiceOrderPayment>(`/api/service-orders/${id}/payments/`, data);
+  return response.data;
+}
+
+export async function registerServiceOrderPaymentsBatch(
+  id: string,
+  data: PaymentBatchPayload,
+): Promise<ServiceOrderPayment[]> {
+  const response = await api.post<ServiceOrderPayment[]>(`/api/service-orders/${id}/payments/`, data);
+  return response.data;
+}
+
+export async function applyServiceOrderDiscount(
+  id: string,
+  discount: string,
+): Promise<ServiceOrder> {
+  const response = await api.post<ServiceOrder>(`/api/service-orders/${id}/discount/`, { discount });
   return response.data;
 }
 
@@ -239,6 +259,7 @@ export interface ServiceOrderAttachment {
   file: string;
   file_url: string | null;
   description: string | null;
+  uploaded_by?: string | null;
   uploaded_by_name: string | null;
   created_at: string;
 }

@@ -14,7 +14,7 @@ import {
   type MovementType,
 } from "@/services/stock.service";
 import { getProducts, type Product } from "@/services/product.service";
-import { isInvalidPageError } from "@/services/pagination";
+import { isInvalidPageError, LIST_PAGE_SIZE } from "@/services/pagination";
 import { formatDateTime } from "@/lib/format";
 import { extractApiErrorMessage, extractFieldErrors } from "@/lib/errors";
 
@@ -70,22 +70,26 @@ export default function StockPage() {
     }));
   }, []);
 
+  const loadProducts = useCallback(async () => {
+    try {
+      setProducts(await getProducts(undefined, LIST_PAGE_SIZE));
+    } catch {
+      // alerta de estoque baixo é complementar; não bloqueia a listagem
+    }
+  }, []);
+
   const load = useCallback(async (targetPage: number, query?: string, productId?: string) => {
     const requestId = ++requestIdRef.current;
     setLoading(true);
     try {
-      const [movementData, productList] = await Promise.all([
-        getStockMovementsPaginated({
-          page: targetPage,
-          search: query,
-          product: productId || undefined,
-        }),
-        getProducts(),
-      ]);
+      const movementData = await getStockMovementsPaginated({
+        page: targetPage,
+        search: query,
+        product: productId || undefined,
+      });
       if (requestId !== requestIdRef.current) return;
       setMovements(movementData.results);
       setTotalCount(movementData.count);
-      setProducts(productList);
     } catch (error) {
       if (requestId !== requestIdRef.current) return;
       if (targetPage > 1 && isInvalidPageError(error)) {
@@ -99,6 +103,10 @@ export default function StockPage() {
       }
     }
   }, []);
+
+  useEffect(() => {
+    void loadProducts();
+  }, [loadProducts]);
 
   useEffect(() => {
     if (search === debouncedSearch) return;
@@ -157,7 +165,10 @@ export default function StockPage() {
       });
       toast.success("Movimentação registrada com sucesso.");
       setDialogOpen(false);
-      await load(page, debouncedSearch, productFilter);
+      await Promise.all([
+        load(page, debouncedSearch, productFilter),
+        loadProducts(),
+      ]);
     } catch (error) {
       setFieldErrors(extractFieldErrors(error));
       toast.error(extractApiErrorMessage(error, "Não foi possível registrar a movimentação."));
@@ -215,42 +226,44 @@ export default function StockPage() {
           </p>
         ) : (
           <>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="px-4 py-3">Produto</th>
-                  <th className="px-4 py-3">Tipo</th>
-                  <th className="px-4 py-3 text-right">Qtd.</th>
-                  <th className="px-4 py-3 text-right">Saldo após</th>
-                  <th className="px-4 py-3 max-md:hidden">Motivo</th>
-                  <th className="px-4 py-3 max-lg:hidden">Quando</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movements.map((movement) => {
-                  const Icon = movementIcon[movement.movement_type];
-                  return (
-                    <tr key={movement.id} className="border-b border-border/50 last:border-0">
-                      <td className="px-4 py-3 font-medium">{movement.product_name}</td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${movementClasses[movement.movement_type]}`}>
-                          <Icon size={12} />
-                          {MOVEMENT_TYPE_LABELS[movement.movement_type]}
-                        </span>
-                      </td>
-                      <td className={`px-4 py-3 text-right font-medium ${movement.quantity > 0 ? "text-status-done" : "text-status-cancelled"}`}>
-                        {movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}
-                      </td>
-                      <td className="px-4 py-3 text-right">{movement.stock_after}</td>
-                      <td className="px-4 py-3 text-muted-foreground max-md:hidden">{movement.reason}</td>
-                      <td className="px-4 py-3 text-muted-foreground max-lg:hidden">
-                        {formatDateTime(movement.created_at)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="px-4 py-3">Produto</th>
+                    <th className="px-4 py-3">Tipo</th>
+                    <th className="px-4 py-3 text-right">Qtd.</th>
+                    <th className="px-4 py-3 text-right">Saldo após</th>
+                    <th className="px-4 py-3 max-md:hidden">Motivo</th>
+                    <th className="px-4 py-3 max-lg:hidden">Quando</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {movements.map((movement) => {
+                    const Icon = movementIcon[movement.movement_type];
+                    return (
+                      <tr key={movement.id} className="border-b border-border/50 last:border-0">
+                        <td className="px-4 py-3 font-medium">{movement.product_name}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${movementClasses[movement.movement_type]}`}>
+                            <Icon size={12} />
+                            {MOVEMENT_TYPE_LABELS[movement.movement_type]}
+                          </span>
+                        </td>
+                        <td className={`px-4 py-3 text-right font-medium whitespace-nowrap ${movement.quantity > 0 ? "text-status-done" : "text-status-cancelled"}`}>
+                          {movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">{movement.stock_after}</td>
+                        <td className="px-4 py-3 text-muted-foreground max-md:hidden">{movement.reason}</td>
+                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-lg:hidden">
+                          {formatDateTime(movement.created_at)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               currentPage={page}
               totalCount={totalCount}

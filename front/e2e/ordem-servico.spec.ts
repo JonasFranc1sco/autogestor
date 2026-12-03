@@ -37,8 +37,8 @@ test.describe("Ordem de serviço", () => {
     await page.getByRole("button", { name: "Concluir OS" }).click();
     await expect(page.getByText("Status atualizado para \"Concluída\"")).toBeVisible();
 
-    // Pagamento
-    await page.getByRole("button", { name: "Registrar pagamento" }).click();
+    // O modal "Registrar pagamento" abre automaticamente pois a OS não tinha pagamento registrado
+    await expect(page.getByRole("heading", { name: "Registrar pagamento" })).toBeVisible();
     await page.getByLabel(/^Forma\ de\ pagamento/).selectOption("PIX");
     await page.getByLabel(/^Valor\ \(R\$\)/).fill("80,00");
     await page.getByRole("button", { name: "Registrar" }).last().click();

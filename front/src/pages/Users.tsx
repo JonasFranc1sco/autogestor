@@ -161,7 +161,7 @@ export default function UsersPage() {
       searchPlaceholder="Buscar por nome ou e-mail..."
       searchValue={search}
       onSearchChange={setSearch}
-      onAdd={openCreate}
+      onAdd={isAdmin ? openCreate : undefined}
       addLabel="Novo Usuário"
     >
       {!isAdmin && (
@@ -180,60 +180,63 @@ export default function UsersPage() {
           </p>
         ) : (
           <>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="px-4 py-3">Nome</th>
-                  <th className="px-4 py-3">E-mail</th>
-                  <th className="px-4 py-3 max-md:hidden">Papel</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((user) => (
-                  <tr key={user.id} className="border-b border-border/50 last:border-0">
-                    <td className="px-4 py-3">
-                      <p className="font-medium">{user.full_name}</p>
-                      <p className="text-xs text-muted-foreground md:hidden">
-                        {USER_ROLE_LABELS[user.role]}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{user.email}</td>
-                    <td className="px-4 py-3 max-md:hidden">
-                      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                        {USER_ROLE_LABELS[user.role]}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        {isAdmin && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => openEdit(user)}
-                              aria-label={`Editar ${user.full_name}`}
-                              title="Editar"
-                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                            >
-                              <IconPencil size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeactivateTarget(user)}
-                              aria-label={`Desativar ${user.full_name}`}
-                              title="Desativar"
-                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <IconUserOff size={16} />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="px-4 py-3">Nome</th>
+                    <th className="px-4 py-3 max-sm:hidden">E-mail</th>
+                    <th className="px-4 py-3 max-md:hidden">Papel</th>
+                    <th className="px-4 py-3 text-right">Ações</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {users.map((user) => (
+                    <tr key={user.id} className="border-b border-border/50 last:border-0">
+                      <td className="px-4 py-3">
+                        <p className="font-medium">{user.full_name}</p>
+                        <p className="truncate text-xs text-muted-foreground sm:hidden">{user.email}</p>
+                        <p className="text-xs text-muted-foreground md:hidden">
+                          {USER_ROLE_LABELS[user.role]}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground max-sm:hidden">{user.email}</td>
+                      <td className="px-4 py-3 whitespace-nowrap max-md:hidden">
+                        <span className="inline-block rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                          {USER_ROLE_LABELS[user.role]}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="flex justify-end gap-1">
+                          {isAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openEdit(user)}
+                                aria-label={`Editar ${user.full_name}`}
+                                title="Editar"
+                                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                              >
+                                <IconPencil size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeactivateTarget(user)}
+                                aria-label={`Desativar ${user.full_name}`}
+                                title="Desativar"
+                                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <IconUserOff size={16} />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <Pagination
               currentPage={page}
               totalCount={totalCount}

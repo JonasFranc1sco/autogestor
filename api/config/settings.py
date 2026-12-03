@@ -20,14 +20,6 @@ from django.core.exceptions import ImproperlyConfigured
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-local_env = BASE_DIR / '.env'
-source_env = BASE_DIR.parent / '.env'
-
-if local_env.exists():
-    _load_env_file(local_env)
-elif source_env.exists():
-    _load_env_file(source_env)
-
 def _load_env_file(path):
     """Carrega variáveis de um arquivo .env simples (KEY=VALUE) sem dependências."""
     for line in path.read_text().splitlines():
@@ -37,10 +29,13 @@ def _load_env_file(path):
         key, _, value = line.partition('=')
         os.environ.setdefault(key.strip(), value.strip())
 
+local_env = BASE_DIR / '.env'
+source_env = BASE_DIR.parent / '.env'
 
-if (BASE_DIR / '.env').exists():
-    _load_env_file(BASE_DIR / '.env')
-
+if local_env.exists():
+    _load_env_file(local_env)
+elif source_env.exists():
+    _load_env_file(source_env)
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
@@ -97,6 +92,7 @@ INSTALLED_APPS = [
     'service_order',
     'services',
     'scheduling',
+    'payments',
 ]
 
 REST_FRAMEWORK = {
@@ -279,3 +275,10 @@ PASSWORD_RESET_TIMEOUT = 60 * 60 * 24  # 24h — mesmo prazo citado no e-mail
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+if not DEBUG:
+    SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    

@@ -50,6 +50,7 @@ class AppointmentApiTests(APITestCase):
         appointment = Appointment.objects.get()
         self.assertEqual(appointment.workshop, self.workshop)
         self.assertEqual(appointment.status, Appointment.Status.SCHEDULED)
+        self.assertEqual(appointment.created_by, self.admin)
 
     def test_vehicle_of_another_client_rejected(self):
         other_client = Client.objects.create(

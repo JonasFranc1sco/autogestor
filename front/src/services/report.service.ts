@@ -8,11 +8,18 @@ export interface ReportsData {
     cancelled_orders: number;
     revenue_done: string;
     received: string;
+    received_fees?: string;
+    received_net?: string;
   };
   top_services: { name: string; quantity: number; total: string }[];
   top_products: { name: string; quantity: number; total: string }[];
   mechanic_productivity: { mechanic: string; orders: number; revenue: string }[];
-  payments_by_method: { method: string; total: string }[];
+  payments_by_method: {
+    method: string;
+    total: string;
+    fees?: string;
+    net_total?: string;
+  }[];
 }
 
 export async function getReports(dateFrom?: string, dateTo?: string): Promise<ReportsData> {

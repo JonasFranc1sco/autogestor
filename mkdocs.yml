@@ -62,6 +62,7 @@ nav:
       - Componentes: frontend/componentes.md
       - Serviços: frontend/servicos.md
       - Configuração: frontend/configuracao.md
+      - Aplicativo Desktop: frontend/desktop.md
   - Deploy:
       - Docker: deploy/docker.md
       - VPS: deploy/vps.md

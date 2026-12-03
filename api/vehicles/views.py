@@ -44,7 +44,8 @@ class VehicleViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
             .select_related("client", "vehicle")
             .prefetch_related(
                 "services__service", "products__product",
-                "payments", "events__created_by", "services__mechanic__address",
+                "payments__machine", "payments__pix_account", "payments__created_by",
+                "events__created_by", "services__mechanic__address",
                 "products__seller",
             )
         )

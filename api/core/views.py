@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from core.models import Workshop
 from core.serializers import WorkshopLogoSerializer, WorkshopSerializer
-from users.permissions import IsManagerOrAdmin
+from users.permissions import CanViewCashRegister, IsManagerOrAdmin
 from core.tenancy import tenant_of
 
 
@@ -137,16 +137,16 @@ class DashboardView(APIView):
 
 
 class CashRegisterView(APIView):
-    """Resumo do caixa diário por forma de pagamento."""
+    """Resumo do caixa diário por forma de pagamento, maquininha e conta PIX."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [CanViewCashRegister]
 
     def get(self, request):
-        from django.db.models import Sum
+        from django.db.models import Count, Sum
         from django.utils import timezone
         from datetime import datetime
 
-        from service_order.models import ServiceOrderPayment
+        from payments.models import Payment, PaymentMethod
 
         workshop = tenant_of(request.user)
         if workshop is None:
@@ -167,30 +167,88 @@ class CashRegisterView(APIView):
         start = timezone.make_aware(datetime.combine(day, datetime.min.time()))
         end = timezone.make_aware(datetime.combine(day, datetime.max.time()))
 
-        payments = ServiceOrderPayment.objects.filter(
+        payments = Payment.objects.filter(
             workshop=workshop,
             paid_at__range=(start, end),
         )
 
         by_method = {
-            row["method"]: row["total"]
-            for row in payments.values("method").annotate(total=Sum("amount"))
+            row["method"]: row
+            for row in payments.values("method").annotate(
+                total=Sum("amount"),
+                fees=Sum("fee_amount"),
+                net_total=Sum("net_amount"),
+            )
         }
         methods = [
             {
                 "method": key,
                 "label": label,
-                "total": f"{by_method.get(key, 0):.2f}",
+                "total": f"{(by_method[key]['total'] if key in by_method else 0):.2f}",
+                "fees": f"{(by_method[key]['fees'] if key in by_method else 0):.2f}",
+                "net_total": f"{(by_method[key]['net_total'] if key in by_method else 0):.2f}",
             }
-            for key, label in ServiceOrderPayment.Method.choices
+            for key, label in PaymentMethod.choices
         ]
 
-        total = payments.aggregate(total=Sum("amount"))["total"] or 0
+        by_machine = [
+            {
+                "machine_id": str(row["machine_id"]),
+                "machine_name": row["machine__name"],
+                "gross_total": f"{(row['gross_total'] or 0):.2f}",
+                "fees_total": f"{(row['fees_total'] or 0):.2f}",
+                "net_total": f"{(row['net_total'] or 0):.2f}",
+                "count": row["count"],
+            }
+            for row in (
+                payments.exclude(machine=None)
+                .values("machine_id", "machine__name")
+                .annotate(
+                    gross_total=Sum("amount"),
+                    fees_total=Sum("fee_amount"),
+                    net_total=Sum("net_amount"),
+                    count=Count("id"),
+                )
+                .order_by("-gross_total")
+            )
+        ]
+
+        by_pix_account = [
+            {
+                "pix_account_id": str(row["pix_account_id"]),
+                "pix_account_name": row["pix_account__name"],
+                "pix_key": row["pix_account__pix_key"],
+                "total": f"{(row['total'] or 0):.2f}",
+                "count": row["count"],
+            }
+            for row in (
+                payments.exclude(pix_account=None)
+                .values("pix_account_id", "pix_account__name", "pix_account__pix_key")
+                .annotate(
+                    total=Sum("amount"),
+                    count=Count("id"),
+                )
+                .order_by("-total")
+            )
+        ]
+
+        totals = payments.aggregate(
+            total=Sum("amount"),
+            total_fees=Sum("fee_amount"),
+            net_total=Sum("net_amount"),
+        )
+        total = totals["total"] or 0
+        total_fees = totals["total_fees"] or 0
+        net_total = totals["net_total"] or 0
 
         return Response({
             "date": day.isoformat(),
             "methods": methods,
+            "by_machine": by_machine,
+            "by_pix_account": by_pix_account,
             "total": f"{total:.2f}",
+            "total_fees": f"{total_fees:.2f}",
+            "net_total": f"{net_total:.2f}",
             "payments_count": payments.count(),
         })
 
@@ -205,7 +263,8 @@ class ReportsView(APIView):
         from django.utils import timezone
         from datetime import datetime
 
-        from service_order.models import ServiceOrder, ServiceOrderService, ServiceOrderProduct, ServiceOrderPayment
+        from payments.models import Payment
+        from service_order.models import ServiceOrder, ServiceOrderService, ServiceOrderProduct
 
         workshop = tenant_of(request.user)
         if workshop is None:
@@ -236,7 +295,7 @@ class ReportsView(APIView):
             workshop=workshop, created_at__range=(start, end)
         )
         done = orders.filter(status=ServiceOrder.Status.DONE)
-        payments = ServiceOrderPayment.objects.filter(
+        payments = Payment.objects.filter(
             workshop=workshop, paid_at__range=(start, end)
         )
 
@@ -315,11 +374,28 @@ class ReportsView(APIView):
         ]
 
         payments_by_method = [
-            {"method": row["method"], "total": f"{row['total']:.2f}"}
+            {
+                "method": row["method"],
+                "total": f"{(row['total'] or 0):.2f}",
+                "fees": f"{(row['fees'] or 0):.2f}",
+                "net_total": f"{(row['net_total'] or 0):.2f}",
+            }
             for row in (
-                payments.values("method").annotate(total=Sum("amount")).order_by("-total")
+                payments.values("method")
+                .annotate(
+                    total=Sum("amount"),
+                    fees=Sum("fee_amount"),
+                    net_total=Sum("net_amount"),
+                )
+                .order_by("-total")
             )
         ]
+
+        payment_totals = payments.aggregate(
+            received=Sum("amount"),
+            received_fees=Sum("fee_amount"),
+            received_net=Sum("net_amount"),
+        )
 
         return Response({
             "period": {"date_from": date_from.isoformat(), "date_to": date_to.isoformat()},
@@ -328,7 +404,9 @@ class ReportsView(APIView):
                 "done_orders": done.count(),
                 "cancelled_orders": orders.filter(status=ServiceOrder.Status.CANCELLED).count(),
                 "revenue_done": f"{(done.aggregate(total=Sum('total_price'))['total'] or 0):.2f}",
-                "received": f"{(payments.aggregate(total=Sum('amount'))['total'] or 0):.2f}",
+                "received": f"{(payment_totals['received'] or 0):.2f}",
+                "received_fees": f"{(payment_totals['received_fees'] or 0):.2f}",
+                "received_net": f"{(payment_totals['received_net'] or 0):.2f}",
             },
             "top_services": top_services,
             "top_products": top_products,

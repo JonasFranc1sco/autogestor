@@ -1,5 +1,5 @@
 import { api } from "./api";
-import { DEFAULT_PAGE_SIZE, LIST_PAGE_SIZE, type Paginated } from "./pagination";
+import { AUTOCOMPLETE_PAGE_SIZE, DEFAULT_PAGE_SIZE, type Paginated } from "./pagination";
 
 export interface Vehicle {
   id: string;
@@ -35,7 +35,7 @@ export type VehicleUpdateData = Partial<VehicleCreateData>;
 export async function getVehicles(search?: string, ownerId?: string): Promise<Vehicle[]> {
   const response = await api.get<Paginated<Vehicle>>("/api/vehicles/", {
     params: {
-      page_size: LIST_PAGE_SIZE,
+      page_size: AUTOCOMPLETE_PAGE_SIZE,
       ...(search ? { search } : {}),
       ...(ownerId ? { owner: ownerId } : {}),
     },

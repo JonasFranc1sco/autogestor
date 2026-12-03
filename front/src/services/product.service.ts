@@ -1,5 +1,5 @@
 import { api } from "./api";
-import { DEFAULT_PAGE_SIZE, LIST_PAGE_SIZE, type Paginated } from "./pagination";
+import { AUTOCOMPLETE_PAGE_SIZE, DEFAULT_PAGE_SIZE, type Paginated } from "./pagination";
 
 export interface Product {
   id: string;
@@ -39,9 +39,12 @@ export interface ProductCreateData {
 
 export type ProductUpdateData = Omit<Partial<ProductCreateData>, "stock_quantity">;
 
-export async function getProducts(search?: string): Promise<Product[]> {
+export async function getProducts(
+  search?: string,
+  pageSize: number = AUTOCOMPLETE_PAGE_SIZE,
+): Promise<Product[]> {
   const response = await api.get<Paginated<Product>>("/api/products/", {
-    params: { page_size: LIST_PAGE_SIZE, ...(search ? { search } : {}) },
+    params: { page_size: pageSize, ...(search ? { search } : {}) },
   });
   return response.data.results;
 }

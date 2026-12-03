@@ -12,7 +12,7 @@ from .serializers import AppointmentSerializer
 class AppointmentViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     queryset = Appointment.objects.select_related(
         "client", "client__address", "vehicle", "vehicle__owner",
-        "mechanic", "service_order",
+        "mechanic", "service_order", "created_by",
     ).all()
     serializer_class = AppointmentSerializer
 
@@ -24,6 +24,12 @@ class AppointmentViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
 
     def get_permissions(self):
         return [CanManageAppointments()]
+
+    def perform_create(self, serializer):
+        serializer.save(
+            workshop=self.get_workshop(),
+            created_by=self.request.user,
+        )
 
     def get_queryset(self):
         queryset = super().get_queryset()

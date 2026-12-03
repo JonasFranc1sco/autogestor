@@ -1213,6 +1213,107 @@ class ServiceOrderAttachmentAndWarrantyTests(ServiceOrderBaseTestCase):
         item = response.data["services"][0]
         self.assertEqual(item["service"]["warranty_days"], 180)
 
+    def test_mechanic_can_upload_and_delete_own_attachment_but_not_others(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        order_id = self.create_order()
+        admin_file = SimpleUploadedFile("admin.jpg", self.VALID_JPEG_BYTES, content_type="image/jpeg")
+        admin_resp = self.client.post(
+            f"{OS_URL}{order_id}/attachments/",
+            {"file": admin_file, "description": "Foto admin"},
+            format="multipart",
+        )
+        self.assertEqual(admin_resp.status_code, status.HTTP_201_CREATED, admin_resp.data)
+        admin_attachment_id = admin_resp.data["id"]
+
+        self.client.force_authenticate(self.mechanic_user)
+        mechanic_file = SimpleUploadedFile("mecanico.jpg", self.VALID_JPEG_BYTES, content_type="image/jpeg")
+        mech_resp = self.client.post(
+            f"{OS_URL}{order_id}/attachments/",
+            {"file": mechanic_file, "description": "Foto mecânico"},
+            format="multipart",
+        )
+        self.assertEqual(mech_resp.status_code, status.HTTP_201_CREATED, mech_resp.data)
+        mech_attachment_id = mech_resp.data["id"]
+
+        # Mecânico consegue remover o próprio anexo
+        del_own = self.client.delete(f"{OS_URL}{order_id}/attachments/{mech_attachment_id}/")
+        self.assertEqual(del_own.status_code, status.HTTP_204_NO_CONTENT)
+
+        # Mecânico não consegue remover anexo enviado pelo Admin
+        del_other = self.client.delete(f"{OS_URL}{order_id}/attachments/{admin_attachment_id}/")
+        self.assertEqual(del_other.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(self.admin)
+        self.client.delete(f"{OS_URL}{order_id}/attachments/{admin_attachment_id}/")
+
+    def test_attendant_can_delete_attachment(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        order_id = self.create_order()
+        file = SimpleUploadedFile("foto.jpg", self.VALID_JPEG_BYTES, content_type="image/jpeg")
+        upload_resp = self.client.post(
+            f"{OS_URL}{order_id}/attachments/",
+            {"file": file, "description": "Foto balcão"},
+            format="multipart",
+        )
+        attachment_id = upload_resp.data["id"]
+
+        attendant = User.objects.create_user(
+            email="atendente@oficina.com",
+            password="senhaForte123",
+            full_name="Atendente",
+            role=Role.ATTENDANT,
+            workshop=self.workshop,
+        )
+        self.client.force_authenticate(attendant)
+        del_resp = self.client.delete(f"{OS_URL}{order_id}/attachments/{attachment_id}/")
+        self.assertEqual(del_resp.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_attendant_cannot_implicitly_create_catalog_service_via_service_name(self):
+        attendant = User.objects.create_user(
+            email="atendente@oficina.com",
+            password="senhaForte123",
+            full_name="Atendente",
+            role=Role.ATTENDANT,
+            workshop=self.workshop,
+        )
+        self.client.force_authenticate(attendant)
+        response = self.client.post(
+            OS_URL,
+            self.payload(
+                services=[{"service_name": "Serviço Novo Não Cadastrado", "price": "150.00"}],
+                products=[],
+            ),
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("services", response.data)
+        self.assertFalse(
+            Service.objects.filter(
+                workshop=self.workshop,
+                name__iexact="Serviço Novo Não Cadastrado",
+            ).exists()
+        )
+
+        # Admin pode criar serviço via service_name e o cost_price fica 0.00
+        self.client.force_authenticate(self.admin)
+        admin_resp = self.client.post(
+            OS_URL,
+            self.payload(
+                services=[{"service_name": "Serviço Novo Admin", "price": "150.00"}],
+                products=[],
+            ),
+            format="json",
+        )
+        self.assertEqual(admin_resp.status_code, status.HTTP_201_CREATED, admin_resp.data)
+        created_service = Service.objects.get(
+            workshop=self.workshop,
+            name="Serviço Novo Admin",
+        )
+        self.assertEqual(created_service.cost_price, Decimal("0.00"))
+        self.assertEqual(created_service.sale_price, Decimal("150.00"))
+
 class ServiceOrderFilterTests(ServiceOrderBaseTestCase):
     def setUp(self):
         super().setUp()

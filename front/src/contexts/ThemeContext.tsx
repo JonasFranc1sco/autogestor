@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 
 type Theme = "light" | "dark";
@@ -55,7 +55,7 @@ export function ThemeProvider({
         applyTheme(theme);
     }, [theme]);
 
-    function toggleTheme(origin?: { x: number; y: number }) {
+    const toggleTheme = useCallback((origin?: { x: number; y: number }) => {
         const next: Theme = theme === "light" ? "dark" : "light";
 
         const applyNext = () => {
@@ -96,15 +96,12 @@ export function ThemeProvider({
                 },
             );
         });
-    }
+    }, [theme]);
+
+    const value = useMemo(() => ({ theme, toggleTheme }), [theme, toggleTheme]);
 
     return (
-        <ThemeContext.Provider
-            value={{
-                theme,
-                toggleTheme,
-            }}
-        >
+        <ThemeContext.Provider value={value}>
             {children}
         </ThemeContext.Provider>
     );

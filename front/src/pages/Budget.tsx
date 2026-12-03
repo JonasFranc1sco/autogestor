@@ -363,8 +363,8 @@ export default function BudgetPage() {
         </section>
 
         {/* SERVIÇOS */}
-        <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
+        <section className="mb-6 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-semibold">Serviços</h2>
               <p className="text-xs text-muted-foreground">
@@ -384,9 +384,9 @@ export default function BudgetPage() {
               return (
                 <div
                   key={row.key}
-                  className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border/50 p-3 sm:grid-cols-12"
+                  className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border/50 p-3 sm:grid-cols-2 lg:grid-cols-12"
                 >
-                  <div className="sm:col-span-3">
+                  <div className="lg:col-span-3">
                     <SearchableSelect
                       label="Puxar do catálogo"
                       optional
@@ -413,7 +413,7 @@ export default function BudgetPage() {
                     />
                   </div>
 
-                  <div className="sm:col-span-4">
+                  <div className="lg:col-span-4">
                     <FormField
                       label="Descrição do serviço"
                       value={row.description}
@@ -429,7 +429,7 @@ export default function BudgetPage() {
                     />
                   </div>
 
-                  <div className="sm:col-span-1">
+                  <div className="lg:col-span-1">
                     <FormField
                       label="Qtd."
                       type="number"
@@ -446,7 +446,7 @@ export default function BudgetPage() {
                     />
                   </div>
 
-                  <div className="sm:col-span-2">
+                  <div className="lg:col-span-2">
                     <FormField
                       label="Valor Unit. (R$)"
                       value={row.unitPrice}
@@ -463,16 +463,16 @@ export default function BudgetPage() {
                     />
                   </div>
 
-                  <div className="sm:col-span-1">
+                  <div className="lg:col-span-1">
                     <div className="space-y-1.5">
                       <span className="block text-xs font-medium text-muted-foreground">Total</span>
-                      <div className="flex h-10 items-center text-sm font-semibold">
+                      <div className="flex h-10 items-center text-sm font-semibold whitespace-nowrap">
                         {formatCurrency(rowSubtotal)}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-end justify-end sm:col-span-1">
+                  <div className="flex items-end justify-end lg:col-span-1">
                     <button
                       type="button"
                       onClick={() => removeServiceRow(row.key)}
@@ -489,8 +489,8 @@ export default function BudgetPage() {
         </section>
 
         {/* PEÇAS */}
-        <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
+        <section className="mb-6 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-semibold">Peças</h2>
               <p className="text-xs text-muted-foreground">
@@ -510,9 +510,9 @@ export default function BudgetPage() {
               return (
                 <div
                   key={row.key}
-                  className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border/50 p-3 sm:grid-cols-12"
+                  className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border/50 p-3 sm:grid-cols-2 lg:grid-cols-12"
                 >
-                  <div className="sm:col-span-3">
+                  <div className="lg:col-span-3">
                     <SearchableSelect
                       label="Puxar do estoque"
                       optional
@@ -539,7 +539,7 @@ export default function BudgetPage() {
                     />
                   </div>
 
-                  <div className="sm:col-span-4">
+                  <div className="lg:col-span-4">
                     <FormField
                       label="Descrição da peça"
                       value={row.description}
@@ -555,7 +555,7 @@ export default function BudgetPage() {
                     />
                   </div>
 
-                  <div className="sm:col-span-1">
+                  <div className="lg:col-span-1">
                     <FormField
                       label="Qtd."
                       type="number"
@@ -572,7 +572,7 @@ export default function BudgetPage() {
                     />
                   </div>
 
-                  <div className="sm:col-span-2">
+                  <div className="lg:col-span-2">
                     <FormField
                       label="Valor Unit. (R$)"
                       value={row.unitPrice}
@@ -589,16 +589,16 @@ export default function BudgetPage() {
                     />
                   </div>
 
-                  <div className="sm:col-span-1">
+                  <div className="lg:col-span-1">
                     <div className="space-y-1.5">
                       <span className="block text-xs font-medium text-muted-foreground">Total</span>
-                      <div className="flex h-10 items-center text-sm font-semibold">
+                      <div className="flex h-10 items-center text-sm font-semibold whitespace-nowrap">
                         {formatCurrency(rowSubtotal)}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-end justify-end sm:col-span-1">
+                  <div className="flex items-end justify-end lg:col-span-1">
                     <button
                       type="button"
                       onClick={() => removeProductRow(row.key)}
@@ -891,7 +891,7 @@ export default function BudgetPage() {
 
       {/* MODAL PÓS-IMPRESSÃO / PDF: NOVO ORÇAMENTO OU CONTINUAR EDITANDO */}
       {postPrintModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 print:hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 print:hidden">
           <div
             className="fixed inset-0 bg-black/60 backdrop-blur-xs"
             onClick={() => setPostPrintModalOpen(false)}
@@ -901,7 +901,7 @@ export default function BudgetPage() {
             role="dialog"
             aria-modal="true"
             aria-label="Orçamento finalizado"
-            className="relative z-50 w-full max-w-md rounded-2xl border border-border bg-background p-6 shadow-2xl"
+            className="relative z-50 max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl border border-border bg-background p-4 shadow-2xl sm:rounded-2xl sm:p-6"
           >
             <div className="mb-4 flex items-center gap-3">
               <div className="rounded-xl bg-primary/10 p-2.5 text-primary">

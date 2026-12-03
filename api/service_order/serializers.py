@@ -7,13 +7,14 @@ from rest_framework import serializers
 
 from .models import (
     ServiceOrder, ServiceOrderService, ServiceOrderProduct,
-    ServiceOrderEvent, ServiceOrderPayment, ServiceOrderAttachment,
+    ServiceOrderEvent, ServiceOrderAttachment,
 )
+from payments.serializers import PaymentSerializer
 from clients.models import Client
 from clients.serializers import ClientSerializer
 from vehicles.models import Vehicle
 from vehicles.serializers import VehicleSerializer
-from users.models import User
+from users.models import User, Role
 from users.serializers.user import UserListSerializer
 from employees.models import Employee
 from employees.serializers import EmployeeSerializer
@@ -122,30 +123,6 @@ class ServiceOrderEventSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class ServiceOrderPaymentSerializer(serializers.ModelSerializer):
-    created_by_name = serializers.CharField(
-        source="created_by.full_name", read_only=True, default=None
-    )
-    service_order = TenantPrimaryKeyRelatedField(
-        queryset=ServiceOrder.objects.filter(is_active=True), required=False
-    )
-
-    class Meta:
-        model = ServiceOrderPayment
-        fields = [
-            "id", "service_order", "method", "amount",
-            "paid_at", "created_by_name", "created_at",
-        ]
-        read_only_fields = ["id", "paid_at", "created_at", "created_by_name"]
-
-    def validate_amount(self, value):
-        if value <= 0:
-            raise serializers.ValidationError(
-                "O valor do pagamento deve ser maior que zero."
-            )
-        return value
-
-
 class ServiceOrderSerializer(serializers.ModelSerializer):
     client = ClientSerializer(read_only=True)
     vehicle = VehicleSerializer(read_only=True)
@@ -160,8 +137,14 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
     services = ServiceOrderServiceSerializer(many=True, required=False)
     products = ServiceOrderProductSerializer(many=True, required=False)
     events = ServiceOrderEventSerializer(many=True, read_only=True)
-    payments = ServiceOrderPaymentSerializer(many=True, read_only=True)
+    payments = PaymentSerializer(many=True, read_only=True)
+    subtotal_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    discount = serializers.DecimalField(
+        max_digits=10, decimal_places=2, min_value=Decimal("0.00"), required=False
+    )
     paid_total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    total_fees = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    net_paid_total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     balance = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
 
     class Meta:
@@ -170,12 +153,14 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
             "id", "number", "client", "vehicle",
             "client_id", "vehicle_id",
             "status", "description", "observations", "odometer",
-            "total_price", "paid_total", "balance",
+            "subtotal_price", "discount", "total_price",
+            "paid_total", "total_fees", "net_paid_total", "balance",
             "services", "products", "events", "payments",
             "created_at", "updated_at", "opened_at", "closed_at",
         ]
         read_only_fields = [
-            "number", "status", "total_price", "paid_total", "balance",
+            "number", "status", "subtotal_price", "total_price",
+            "paid_total", "total_fees", "net_paid_total", "balance",
             "created_at", "updated_at", "opened_at", "closed_at",
         ]
 
@@ -196,17 +181,44 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
         services_items = attrs.get("services", [])
         products_items = attrs.get("products", [])
 
+        user = self._get_user()
+        workshop = getattr(self.instance, "workshop", None) or (user.workshop if user else None)
+
         service_keys = set()
         for item_data in services_items:
             service = item_data.get("service")
             raw_name = service.name if service is not None else item_data.get("service_name")
-            key = (raw_name or "").strip().lower()
+            clean_name = (raw_name or "").strip()
+            key = clean_name.lower()
             if key and key in service_keys:
                 raise serializers.ValidationError(
                     {"services": "Serviço duplicado na mesma ordem de serviço."}
                 )
             if key:
                 service_keys.add(key)
+
+            if service is None and clean_name and user is not None:
+                exists_in_catalog = (
+                    workshop is not None
+                    and Service.objects.filter(
+                        workshop=workshop,
+                        name__iexact=clean_name,
+                        is_active=True,
+                    ).exists()
+                )
+                if (
+                    not exists_in_catalog
+                    and user.role not in (Role.ADMIN, Role.MANAGER)
+                    and not user.is_superuser
+                ):
+                    raise serializers.ValidationError(
+                        {
+                            "services": (
+                                "Apenas administradores e gerentes podem criar novos serviços no catálogo. "
+                                "Selecione um serviço já cadastrado."
+                            )
+                        }
+                    )
 
         product_keys = set()
         for item_data in products_items:
@@ -236,21 +248,25 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
 
     def _create_service_item(self, service_order, item_data, workshop):
         service = item_data.get("service")
-        service_name = item_data.get("service_name")
+        service_name = (item_data.get("service_name") or "").strip()
 
         if not service and service_name:
-            service, _ = Service.objects.get_or_create(
-                name=service_name,
+            service = Service.objects.filter(
                 workshop=workshop,
+                name__iexact=service_name,
                 is_active=True,
-                defaults={
-                    "employee": item_data.get("mechanic"),
-                    "cost_price": item_data.get("price", Decimal("0.00")),
-                    "sale_price": item_data.get("price", Decimal("0.00")),
-                    "margin_percentage": Decimal("0.00"),
-                    "description": service_name,
-                }
-            )
+            ).first()
+            if service is None:
+                service = Service.objects.create(
+                    name=service_name,
+                    workshop=workshop,
+                    is_active=True,
+                    employee=item_data.get("mechanic"),
+                    cost_price=Decimal("0.00"),
+                    sale_price=item_data.get("price", Decimal("0.00")),
+                    margin_percentage=Decimal("0.00"),
+                    description=service_name,
+                )
 
         ServiceOrderService.objects.create(
             service_order=service_order,
@@ -328,6 +344,11 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
         for item_data in products_data:
             self._create_product_item(service_order, item_data, user=self._get_user())
 
+        if service_order.discount > service_order.subtotal_price:
+            raise serializers.ValidationError(
+                {"discount": "O desconto da OS não pode ser maior que o subtotal dos itens."}
+            )
+
         service_order.total_price = service_order.calculate_total()
         service_order.save(update_fields=["total_price"])
 
@@ -362,13 +383,18 @@ class ServiceOrderSerializer(serializers.ModelSerializer):
                 user=self._get_user(),
             )
 
+        if instance.discount > instance.subtotal_price:
+            raise serializers.ValidationError(
+                {"discount": "O desconto da OS não pode ser maior que o subtotal dos itens."}
+            )
+
         new_total = instance.calculate_total()
         paid_total = locked_order.paid_total
         if new_total < paid_total:
             raise serializers.ValidationError(
                 {
                     "detail": (
-                        f"O novo valor total da OS ({new_total}) não pode ser menor"
+                        f"O novo valor total da OS ({new_total}) não pode ser menor "
                         f"que o valor já pago ({paid_total}). Estorne os pagamentos antes de reduzir os itens."
                     )
                 }
@@ -410,9 +436,9 @@ class ServiceOrderAttachmentSerializer(serializers.ModelSerializer):
         model = ServiceOrderAttachment
         fields = [
             "id", "file", "file_url", "description",
-            "uploaded_by_name", "created_at",
+            "uploaded_by", "uploaded_by_name", "created_at",
         ]
-        read_only_fields = ["id", "uploaded_by_name", "created_at"]
+        read_only_fields = ["id", "uploaded_by", "uploaded_by_name", "created_at"]
 
     @staticmethod
     def _detect_extensions_by_signature(header: bytes) -> set[str] | None:
