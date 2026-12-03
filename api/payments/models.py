@@ -227,8 +227,18 @@ class Payment(BaseModel):
     service_order = models.ForeignKey(
         "service_order.ServiceOrder",
         on_delete=models.PROTECT,
+        blank=True,
+        null=True,
         related_name="payments",
         verbose_name="Ordem de Serviço",
+    )
+    sale = models.ForeignKey(
+        "sales.Sale",
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="payments",
+        verbose_name="Venda",
     )
     method = models.CharField(
         max_length=10,
@@ -331,6 +341,13 @@ class Payment(BaseModel):
                 condition=Q(fee_amount__gte=0) & Q(net_amount__gte=0) & Q(fee_amount__lte=F("amount")),
                 name="payment_fee_and_net_amount_valid",
             ),
+            models.CheckConstraint(
+                condition=(
+                    (Q(service_order__isnull=False) & Q(sale__isnull=True))
+                    | (Q(service_order__isnull=True) & Q(sale__isnull=False))
+                ),
+                name="payment_linked_to_service_order_or_sale",
+            ),
         ]
 
     @property
@@ -376,4 +393,6 @@ class Payment(BaseModel):
         super().save(*args, **kwargs)
 
     def __str__(self):
+        if self.sale_id:
+            return f"Pagamento R$ {self.amount} ({self.get_method_display()}) — Venda #{self.sale.number}"
         return f"Pagamento R$ {self.amount} ({self.get_method_display()}) — OS #{self.service_order.number}"

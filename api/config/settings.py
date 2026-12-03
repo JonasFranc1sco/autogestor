@@ -93,6 +93,7 @@ INSTALLED_APPS = [
     'services',
     'scheduling',
     'payments',
+    'sales',
 ]
 
 REST_FRAMEWORK = {

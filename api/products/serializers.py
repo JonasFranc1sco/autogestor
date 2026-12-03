@@ -4,6 +4,7 @@ from .models import Product, StockMovement
 from core.tenancy import TenantPrimaryKeyRelatedField
 from users.models import Role
 from service_order.models import ServiceOrder
+from sales.models import Sale
 from core.tenancy import tenant_of
 
 HIDDEN_COST_FIELDS = ("cost_price", "margin_percentage")
@@ -98,12 +99,15 @@ class StockMovementSerializer(serializers.ModelSerializer):
     service_order = TenantPrimaryKeyRelatedField(
         queryset=ServiceOrder.objects.filter(is_active=True), required=False, allow_null=True
     )
+    sale = TenantPrimaryKeyRelatedField(
+        queryset=Sale.objects.filter(is_active=True), required=False, allow_null=True
+    )
 
     class Meta:
         model = StockMovement
         fields = [
             'id', 'product', 'product_name', 'movement_type', 'quantity',
-            'reason', 'service_order', 'created_by', 'created_by_name',
+            'reason', 'service_order', 'sale', 'created_by', 'created_by_name',
             'stock_after', 'created_at',
         ]
         read_only_fields = ['id', 'created_by', 'created_at', 'stock_after']
@@ -135,5 +139,6 @@ class StockMovementSerializer(serializers.ModelSerializer):
             quantity=validated_data["quantity"],
             reason=validated_data.get("reason", ""),
             service_order=validated_data.get("service_order"),
+            sale=validated_data.get("sale"),
             user=validated_data.get("created_by"),
         )

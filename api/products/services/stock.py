@@ -17,6 +17,7 @@ class StockService:
         quantity: int,
         reason: str,
         service_order=None,
+        sale=None,
         user=None,
     ) -> StockMovement:
         if quantity == 0:
@@ -51,6 +52,7 @@ class StockService:
             quantity=quantity,
             reason=reason[:255],
             service_order=service_order,
+            sale=sale,
             created_by=user,
             stock_after=product.stock_quantity,
         )
@@ -82,6 +84,39 @@ class StockService:
                 quantity=item.quantity,
                 reason=reason or f"Devolução OS #{locked.number}",
                 service_order=locked,
+                user=user,
+            )
+
+        locked.stock_released = True
+        locked.save(update_fields=["stock_released", "updated_at"])
+
+    @staticmethod
+    @transaction.atomic
+    def release_sale_stock(sale, user=None, reason: str | None = None):
+        """Devolve ao estoque os produtos de uma venda, no máximo uma única vez.
+
+        Venda concluída (DONE) não devolve produtos: eles foram entregues ao cliente.
+        """
+        from products.models import StockMovement
+        from sales.models import Sale
+
+        locked = Sale.objects.select_for_update().get(pk=sale.pk)
+
+        if locked.stock_released:
+            return
+
+        if locked.status == Sale.Status.DONE:
+            return
+
+        for item in locked.products.all():
+            if item.quantity <= 0:
+                continue
+            StockService.register_movement(
+                product=item.product,
+                movement_type=StockMovement.MovementType.IN,
+                quantity=item.quantity,
+                reason=reason or f"Devolução Venda #{locked.number}",
+                sale=locked,
                 user=user,
             )
 

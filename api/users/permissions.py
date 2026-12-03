@@ -185,3 +185,19 @@ class CanManageAppointments(BasePermission):
             return request.user.role in [Role.ADMIN, Role.MANAGER]
 
         return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]
+
+
+class CanManageSales(BasePermission):
+    """Vendas diretas: leitura/criação/edição/pagamentos para atendimento e gestão; exclusão apenas para admin/gerente."""
+
+    def has_permission(self, request, view): # type: ignore
+        if not request.user.is_authenticated:
+            return False
+
+        if request.method in SAFE_METHODS:
+            return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]
+
+        if request.method == "DELETE":
+            return request.user.role in [Role.ADMIN, Role.MANAGER]
+
+        return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]

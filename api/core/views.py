@@ -76,6 +76,7 @@ class DashboardView(APIView):
         from django.utils import timezone
 
         from service_order.models import ServiceOrder
+        from sales.models import Sale
         from clients.models import Client
         from vehicles.models import Vehicle
         from products.models import Product
@@ -97,9 +98,20 @@ class DashboardView(APIView):
             "vehicles": Vehicle.objects.filter(workshop=workshop, is_active=True).count(),
         }
 
-        revenue = orders.filter(
-            status=ServiceOrder.Status.DONE, closed_at__gte=month_start
-        ).aggregate(total=Sum("total_price"))["total"] or 0
+        revenue = (
+            (
+                orders.filter(
+                    status=ServiceOrder.Status.DONE, closed_at__gte=month_start
+                ).aggregate(total=Sum("total_price"))["total"]
+                or 0
+            )
+            + (
+                Sale.objects.filter(
+                    workshop=workshop, status=Sale.Status.DONE, closed_at__gte=month_start
+                ).aggregate(total=Sum("total_price"))["total"]
+                or 0
+            )
+        )
 
         recent_service_orders = [
             {
@@ -264,6 +276,7 @@ class ReportsView(APIView):
         from datetime import datetime
 
         from payments.models import Payment
+        from sales.models import Sale, SaleProduct
         from service_order.models import ServiceOrder, ServiceOrderService, ServiceOrderProduct
 
         workshop = tenant_of(request.user)
@@ -295,6 +308,9 @@ class ReportsView(APIView):
             workshop=workshop, created_at__range=(start, end)
         )
         done = orders.filter(status=ServiceOrder.Status.DONE)
+        done_sales = Sale.objects.filter(
+            workshop=workshop, created_at__range=(start, end), status=Sale.Status.DONE
+        )
         payments = Payment.objects.filter(
             workshop=workshop, paid_at__range=(start, end)
         )
@@ -325,31 +341,72 @@ class ReportsView(APIView):
             )
         ]
 
+        product_totals = {}
+        for row in (
+            ServiceOrderProduct.objects
+            .filter(
+                service_order__workshop=workshop,
+                created_at__range=(start, end),
+            )
+            .exclude(service_order__status=ServiceOrder.Status.CANCELLED)
+            .values("product__name")
+            .annotate(
+                total_quantity=Sum("quantity"),
+                total=Sum(
+                    ExpressionWrapper(
+                        F("price") * F("quantity") - F("discount"),
+                        output_field=money,
+                    )
+                ),
+            )
+        ):
+            name = row["product__name"]
+            product_totals[name] = {
+                "name": name,
+                "quantity": row["total_quantity"] or 0,
+                "total": row["total"] or 0,
+            }
+
+        for row in (
+            SaleProduct.objects
+            .filter(
+                sale__workshop=workshop,
+                created_at__range=(start, end),
+            )
+            .exclude(sale__status=Sale.Status.CANCELLED)
+            .values("product__name")
+            .annotate(
+                total_quantity=Sum("quantity"),
+                total=Sum(
+                    ExpressionWrapper(
+                        F("price") * F("quantity") - F("discount"),
+                        output_field=money,
+                    )
+                ),
+            )
+        ):
+            name = row["product__name"]
+            if name in product_totals:
+                product_totals[name]["quantity"] += row["total_quantity"] or 0
+                product_totals[name]["total"] += row["total"] or 0
+            else:
+                product_totals[name] = {
+                    "name": name,
+                    "quantity": row["total_quantity"] or 0,
+                    "total": row["total"] or 0,
+                }
+
         top_products = [
             {
-                "name": row["product__name"],
-                "quantity": row["total_quantity"],
-                "total": f"{row['total']:.2f}",
+                "name": entry["name"],
+                "quantity": entry["quantity"],
+                "total": f"{entry['total']:.2f}",
             }
-            for row in (
-                ServiceOrderProduct.objects
-                .filter(
-                    service_order__workshop=workshop,
-                    created_at__range=(start, end),
-                )
-                .exclude(service_order__status=ServiceOrder.Status.CANCELLED)
-                .values("product__name")
-                .annotate(
-                    total_quantity=Sum("quantity"),
-                    total=Sum(
-                        ExpressionWrapper(
-                            F("price") * F("quantity") - F("discount"),
-                            output_field=money,
-                        )
-                    ),
-                )
-                .order_by("-total")[:10]
-            )
+            for entry in sorted(
+                product_totals.values(),
+                key=lambda item: item["total"],
+                reverse=True,
+            )[:10]
         ]
 
         mechanic_productivity = [
@@ -403,7 +460,7 @@ class ReportsView(APIView):
                 "orders": orders.count(),
                 "done_orders": done.count(),
                 "cancelled_orders": orders.filter(status=ServiceOrder.Status.CANCELLED).count(),
-                "revenue_done": f"{(done.aggregate(total=Sum('total_price'))['total'] or 0):.2f}",
+                "revenue_done": f"{((done.aggregate(total=Sum('total_price'))['total'] or 0) + (done_sales.aggregate(total=Sum('total_price'))['total'] or 0)):.2f}",
                 "received": f"{(payment_totals['received'] or 0):.2f}",
                 "received_fees": f"{(payment_totals['received_fees'] or 0):.2f}",
                 "received_net": f"{(payment_totals['received_net'] or 0):.2f}",

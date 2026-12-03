@@ -216,7 +216,7 @@ class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = [
-            "id", "service_order", "method", "method_label",
+            "id", "service_order", "sale", "method", "method_label",
             "machine", "machine_id",
             "pix_account", "pix_account_id",
             "installments", "installment_value",
@@ -224,7 +224,7 @@ class PaymentSerializer(serializers.ModelSerializer):
             "notes", "paid_at", "created_by_name", "created_at",
         ]
         read_only_fields = [
-            "id", "service_order", "method_label",
+            "id", "service_order", "sale", "method_label",
             "installment_value",
             "fee_percentage", "fee_fixed", "fee_amount", "net_amount",
             "paid_at", "created_at", "created_by_name",

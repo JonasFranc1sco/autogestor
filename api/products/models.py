@@ -105,6 +105,14 @@ class StockMovement(BaseModel):
         related_name='stock_movements',
         verbose_name='Ordem de Serviço',
     )
+    sale = models.ForeignKey(
+        'sales.Sale',
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='stock_movements',
+        verbose_name='Venda',
+    )
     created_by = models.ForeignKey(
         'users.User',
         on_delete=models.SET_NULL,
