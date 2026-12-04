@@ -12,6 +12,98 @@ export function firstDayOfMonthISO(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
+export function lastDayOfMonthISO(year?: number, month?: number): string {
+  const now = new Date();
+  const y = year ?? now.getFullYear();
+  const m = month ?? now.getMonth() + 1;
+  const lastDay = new Date(y, m, 0).getDate();
+  return `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+}
+
+export function currentYearMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export function monthRangeISO(yearMonth: string): { dateFrom: string; dateTo: string } {
+  const match = /^(\d{4})-(\d{2})/.exec(yearMonth);
+  if (!match) {
+    return { dateFrom: firstDayOfMonthISO(), dateTo: lastDayOfMonthISO() };
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  return {
+    dateFrom: `${year}-${String(month).padStart(2, "0")}-01`,
+    dateTo: lastDayOfMonthISO(year, month),
+  };
+}
+
+export function shiftYearMonth(yearMonth: string, deltaMonths: number): string {
+  const match = /^(\d{4})-(\d{2})/.exec(yearMonth);
+  const base = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1 + deltaMonths, 1)
+    : new Date();
+  return `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, "0")}`;
+}
+
+const MONTH_NAMES_LONG = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
+
+const MONTH_NAMES_SHORT = [
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
+];
+
+export function formatReferenceMonth(
+  yearMonth: string | null | undefined,
+  variant: "short" | "long" | "title" = "short",
+): string {
+  if (!yearMonth) return "";
+  const match = /^(\d{4})-(\d{2})/.exec(yearMonth);
+  if (!match) return yearMonth;
+  const year = match[1];
+  const monthIdx = Number(match[2]) - 1;
+  if (monthIdx < 0 || monthIdx > 11) return yearMonth;
+  if (variant === "short") {
+    return `${MONTH_NAMES_SHORT[monthIdx]}/${year}`;
+  }
+  const longName = MONTH_NAMES_LONG[monthIdx];
+  if (variant === "title") {
+    return `${longName.charAt(0).toUpperCase()}${longName.slice(1)} de ${year}`;
+  }
+  return `${longName}/${year}`;
+}
+
+function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function downloadCsv(filename: string, rows: string[]) {
   const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -69,10 +161,12 @@ export interface FinancialEntry {
   description: string;
   counterparty: string | null;
   amount: string;
+  base_amount?: string;
   is_recurring: boolean;
   due_date: string | null;
   paid_at: string | null;
   is_overdue: boolean;
+  reference_month: string | null;
   payment_method: PaymentMethod | null;
   payment_method_label: string | null;
   pix_account: string | null;
@@ -91,6 +185,7 @@ export interface FinancialEntryPayload {
   amount: string;
   is_recurring?: boolean;
   due_date?: string | null;
+  reference_month?: string;
   payment_method?: PaymentMethod | null;
   pix_account_id?: string | null;
   notes?: string | null;
@@ -104,11 +199,15 @@ export interface FinancialEntryListParams {
   category?: string;
   status?: string;
   overdue_only?: boolean;
+  date_from?: string;
+  date_to?: string;
+  reference_month?: string;
 }
 
 export async function getFinancialEntries(
   params?: FinancialEntryListParams,
 ): Promise<Paginated<FinancialEntry>> {
+  const tz = browserTimeZone();
   const response = await api.get<Paginated<FinancialEntry>>("/api/finance/entries/", {
     params: {
       page: params?.page ?? 1,
@@ -118,6 +217,10 @@ export async function getFinancialEntries(
       ...(params?.category ? { category: params.category } : {}),
       ...(params?.status ? { status: params.status } : {}),
       ...(params?.overdue_only ? { overdue_only: "true" } : {}),
+      ...(params?.date_from ? { date_from: params.date_from } : {}),
+      ...(params?.date_to ? { date_to: params.date_to } : {}),
+      ...(params?.reference_month ? { reference_month: params.reference_month } : {}),
+      ...(tz ? { tz } : {}),
     },
   });
   return response.data;
@@ -142,23 +245,48 @@ export async function deleteFinancialEntry(id: string): Promise<void> {
 
 export async function markFinancialEntryPaid(
   id: string,
-  payment_method?: PaymentMethod,
+  options?: { payment_method?: PaymentMethod | null; reference_month?: string },
 ): Promise<FinancialEntry> {
-  const response = await api.post<FinancialEntry>(`/api/finance/entries/${id}/mark-paid/`, {
-    ...(payment_method ? { payment_method } : {}),
-  });
+  const tz = browserTimeZone();
+  const response = await api.post<FinancialEntry>(
+    `/api/finance/entries/${id}/mark-paid/`,
+    {
+      ...(options?.payment_method ? { payment_method: options.payment_method } : {}),
+      ...(options?.reference_month ? { reference_month: options.reference_month } : {}),
+    },
+    { params: tz ? { tz } : undefined },
+  );
   return response.data;
 }
 
 export interface FinancialEntriesSummary {
+  reference_month: string;
   pending_payables: string;
   pending_receivables: string;
   overdue_payables: string;
   fixed_payables: string;
+  fixed_payables_paid: string;
+  fixed_payables_pending: string;
 }
 
-export async function getFinancialEntriesSummary(): Promise<FinancialEntriesSummary> {
-  const response = await api.get<FinancialEntriesSummary>("/api/finance/entries/summary/");
+export interface FinancialEntriesSummaryParams {
+  date_from?: string;
+  date_to?: string;
+  reference_month?: string;
+}
+
+export async function getFinancialEntriesSummary(
+  params?: FinancialEntriesSummaryParams,
+): Promise<FinancialEntriesSummary> {
+  const tz = browserTimeZone();
+  const response = await api.get<FinancialEntriesSummary>("/api/finance/entries/summary/", {
+    params: {
+      ...(params?.date_from ? { date_from: params.date_from } : {}),
+      ...(params?.date_to ? { date_to: params.date_to } : {}),
+      ...(params?.reference_month ? { reference_month: params.reference_month } : {}),
+      ...(tz ? { tz } : {}),
+    },
+  });
   return response.data;
 }
 
@@ -167,8 +295,16 @@ export async function cancelFinancialEntry(id: string): Promise<FinancialEntry> 
   return response.data;
 }
 
-export async function reopenFinancialEntry(id: string): Promise<FinancialEntry> {
-  const response = await api.post<FinancialEntry>(`/api/finance/entries/${id}/reopen/`);
+export async function reopenFinancialEntry(
+  id: string,
+  referenceMonth?: string,
+): Promise<FinancialEntry> {
+  const tz = browserTimeZone();
+  const response = await api.post<FinancialEntry>(
+    `/api/finance/entries/${id}/reopen/`,
+    referenceMonth ? { reference_month: referenceMonth } : {},
+    { params: tz ? { tz } : undefined },
+  );
   return response.data;
 }
 
