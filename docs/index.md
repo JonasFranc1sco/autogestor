@@ -7,7 +7,7 @@ Disponível como aplicação **Web responsiva** (desktop e mobile) e **Aplicativ
 
 ## Propósito
 
-O Autogestor centraliza o dia a dia operacional e financeiro de oficinas mecânicas: cadastro de clientes (PF/PJ com busca de CEP), histórico veicular por placa, catálogo de produtos e serviços, controle de movimentações de estoque, agendamentos, ordens de serviço com anexos e impressão, orçamento rápido em PDF, pagamentos com múltiplas formas/maquininhas/PIX, fechamento de caixa diário e relatórios gerenciais.
+O Autogestor centraliza o dia a dia operacional, financeiro e fiscal de oficinas mecânicas: cadastro de clientes (PF/PJ com busca de CEP), histórico veicular por placa, catálogo de produtos e serviços com dados tributários, controle de movimentações de estoque (com NF de entrada), agendamentos, ordens de serviço com anexos e impressão, vendas diretas de balcão, orçamentos com controle de aprovação/recusa, pagamentos com múltiplas formas/maquininhas/PIX, área Financeiro & Relatórios (DRE, Caixa, Regime de Caixa, Contas a Pagar e Receber com controle mensal de despesas fixas e relatórios gerenciais) e emissão de documentos fiscais (NF-e, NFC-e e NFS-e).
 
 ---
 
@@ -37,14 +37,14 @@ O Autogestor centraliza o dia a dia operacional e financeiro de oficinas mecâni
 ┌────────────────────────────────────────────────────────────────────────┐
 │                              AUTOGESTOR                                │
 ├──────────────────┬──────────────────┬──────────────────┬───────────────┤
-│  Cadastros       │  Operação        │  Financeiro      │  Administração│
-│  - Clientes PF/PJ│  - Ordens de     │  - Pagamentos    │  - Oficina &  │
-│  - Veículos      │    Serviço (OS)  │    (lote/parcial)│    Logotipo   │
-│  - Funcionários  │  - Anexos/Print  │  - Maquininhas & │  - Usuários & │
-│  - Produtos      │  - Orçamento PDF │    Taxas (1-24x) │    Cargos     │
-│  - Serviços      │  - Agenda        │  - Contas PIX    │  - App Desktop│
-│                  │  - Estoque       │  - Caixa Diário  │    Downloads  │
-│                  │                  │  - Relatórios CSV│               │
+│  Cadastros       │  Operação        │  Financeiro &    │  Administração│
+│  - Clientes PF/PJ│  - Ordens de     │  Fiscal          │  - Oficina &  │
+│  - Veículos      │    Serviço (OS)  │  - DRE & Caixa   │    Logotipo   │
+│  - Funcionários  │  - Vendas Diretas│  - Regime Caixa  │  - Usuários & │
+│  - Produtos/NCM  │  - Orçamentos    │  - Contas Pagar/ │    Cargos     │
+│  - Serviços/ISS  │  - Agenda        │    Receber (mês) │  - Config.    │
+│                  │  - Estoque + NF  │  - Notas Fiscais │    Fiscal     │
+│                  │                  │    NF-e/NFC-e/SE │  - App Desktop│
 ├──────────────────┴──────────────────┴──────────────────┴───────────────┤
 │            Autenticação JWT + Multi-Tenancy por Oficina                │
 │         Roles: Administrador, Gerente, Atendente e Mecânico            │
@@ -80,11 +80,13 @@ O Autogestor centraliza o dia a dia operacional e financeiro de oficinas mecâni
                 │   - /api/employees/* - /api/products │
                 │   - /api/services/*  - /api/stock-*  │
                 │   - /api/service-orders/*            │
+                │   - /api/sales/*   - /api/budgets/*  │
                 │   - /api/appointments/*              │
                 │   - /api/payment-machines/*          │
                 │   - /api/pix-accounts/*              │
                 │   - /api/cash-register/              │
-                │   - /api/reports/    - /api/utils/*  │
+                │   - /api/finance/*  - /api/fiscal/*  │
+                │   - /api/reports/   - /api/utils/*   │
                 └──────────────────┬───────────────────┘
                                    │ SQL (psycopg 3)
                                    ▼
@@ -99,7 +101,7 @@ O Autogestor centraliza o dia a dia operacional e financeiro de oficinas mecâni
 
 ```text
 autogestor/
-├── api/                  # Backend Django + DRF (10 apps multi-tenant)
+├── api/                  # Backend Django + DRF (14 apps multi-tenant)
 ├── front/                # Frontend React/Vite + Electron + E2E Playwright
 ├── docs/                 # Esta documentação (MkDocs Material)
 ├── docker-compose.yaml   # Orquestração dos serviços (postgres, api, front)
@@ -122,13 +124,15 @@ autogestor/
 | Clientes | ✅ Completo | Cadastro PF/PJ com validação de CPF/CNPJ, telefone, endereço com busca automática de CEP e paginação |
 | Veículos | ✅ Completo | Cadastro vinculado ao cliente, validação de placa (antiga e Mercosul), busca rápida por placa e histórico de OS |
 | Funcionários | ✅ Completo | Cadastro completo de mecânicos e colaboradores com CPF/RG e endereço |
-| Produtos & Estoque | ✅ Completo | Controle de preço de custo/margem/venda, estoque mínimo, movimentações manuais (`IN`/`OUT`/`ADJUST`) e baixa automática via OS |
-| Catálogo de Serviços | ✅ Completo | Serviços com preço, margem e responsável padrão |
-| Ordens de Serviço (OS) | ✅ Completo | Numeração sequencial por oficina, serviços (catálogo ou livre) com mecânico, peças com vendedor, desconto, máquina de estados, anexos (imagem/PDF), histórico de eventos e impressão |
-| Orçamento Rápido | ✅ Completo | Montagem de orçamento sem persistência para impressão ou salvamento em PDF |
+| Produtos & Estoque | ✅ Completo | Controle de preço de custo/margem/venda, dados fiscais (NCM, CFOP, CSOSN, CEST, origem), estoque mínimo, movimentações manuais (`IN`/`OUT`/`ADJUST`) com NF de entrada e baixa automática via OS/Vendas |
+| Catálogo de Serviços | ✅ Completo | Serviços com preço, margem, responsável padrão, terceirização e dados fiscais (LC 116 / alíquota ISS) |
+| Ordens de Serviço (OS) | ✅ Completo | Numeração sequencial por oficina, serviços (catálogo ou livre) com mecânico, peças com vendedor, desconto, máquina de estados, anexos (imagem/PDF), histórico de eventos, emissão fiscal e impressão |
+| Vendas Diretas | ✅ Completo | Vendas de balcão com baixa automática de estoque, desconto, pagamentos integrados e emissão de NF-e/NFC-e |
+| Orçamentos | ✅ Completo | Criação, aprovação/recusa (com motivo), conversão e impressão em PDF + relatório de taxa de conversão |
 | Agenda | ✅ Completo | Agendamentos com cliente, veículo, mecânico, duração estimada, filtros por data e transições de status |
-| Pagamentos, Maquininhas & PIX | ✅ Completo | Cadastro de maquininhas (taxas de débito, crédito 1x–24x e PIX QR Code), contas PIX, pagamento múltiplo/parcial na OS com snapshot de taxas e estorno |
-| Caixa Diário & Relatórios | ✅ Completo | Fechamento diário (bruto, taxas e líquido por forma, maquininha e conta PIX) e relatórios por período com exportação CSV |
+| Pagamentos, Maquininhas & PIX | ✅ Completo | Cadastro de maquininhas (taxas de débito, crédito 1x–24x e PIX QR Code), contas PIX, pagamento múltiplo/parcial na OS e em Vendas com snapshot de taxas e estorno |
+| Financeiro & Relatórios | ✅ Completo | Área dedicada (`/financeiro`) com DRE, Caixa detalhado, Regime de Caixa, Contas a Pagar e Receber (com filtro de data e controle mensal por competência em despesas fixas) e relatórios analíticos (OS, Orçamentos, Clientes/Veículos, Serviços e Produtos) com exportação CSV |
+| Módulo Fiscal (NF-e/NFC-e/NFS-e) | ✅ Completo | Configuração fiscal por oficina, upload de certificado A1, arquitetura plugável de provedores (`Mock`, `Nuvem Fiscal`, `Focus NFe`), emissão/consulta/cancelamento/XML/PDF a partir de OS e Vendas, painel de notas fiscais e webhook idempotente |
 | Responsividade Mobile & Desktop | ✅ Completo | Layout adaptável para mobile e janelas compactas (`h-dvh`, sidebar com scroll interno, modais/autocompletes portalizados, tabelas com scroll horizontal) |
 | Aplicativo Desktop (Electron) | ✅ Completo | Empacotamento Windows (`.exe` NSIS) e Linux (`.AppImage`, `.rpm`, `.deb`) com página de download em Configurações |
 

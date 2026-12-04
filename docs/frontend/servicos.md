@@ -31,7 +31,11 @@ Duas instâncias Axios configuradas com `baseURL = import.meta.env.VITE_API_URL 
 | `stock.service.ts` | Listagem e criação de movimentações de estoque (`IN`, `OUT`, `ADJUST`) |
 | `service.service.ts` | CRUD do catálogo de serviços |
 | `serviceOrder.service.ts` | CRUD de OS, `changeServiceOrderStatus()`, `updateServiceOrderDiscount()`, pagamentos (único/lote/estorno), anexos (listar/upload/download/remover) e labels/classes de status |
+| `sale.service.ts` | CRUD de vendas diretas, transição de status, desconto e pagamentos integrados |
+| `budget.service.ts` | CRUD de orçamentos, aprovação (`approveBudget`) e recusa com motivo (`rejectBudget`) |
 | `payment.service.ts` | CRUD de `PaymentMachine` e `PixAccount`, labels de modalidades/chaves PIX e `calculatePaymentFeePreview()` (cálculo prévio de taxa e valor líquido no cliente) |
+| `finance.service.ts` | CRUD de `FinancialEntry` com filtro por período e competência mensal (`markFinancialEntryPaid`, `reopenFinancialEntry`, `getFinancialEntriesSummary`), helpers de mês/período (`monthRangeISO`, `shiftYearMonth`, `formatReferenceMonth`), exportação CSV e 8 endpoints de relatórios (DRE, Caixa, Regime de Caixa, OS, Orçamentos, Clientes/Veículos, Serviços, Produtos) |
+| `fiscal.service.ts` | Configuração fiscal (`getFiscalConfig`, `updateFiscalConfig`), upload de certificado A1 / mock, listagem/resumo de notas fiscais, emissão (`emitFiscalDocument`), sincronização, cancelamento e download de PDF/XML |
 | `cash.service.ts` | `getCashRegister(date)` (resumo bruto, taxas, líquido, por forma, por maquininha e por conta PIX) |
 | `report.service.ts` | `getReports(dateFrom, dateTo)` |
 | `appointment.service.ts` | CRUD de agendamentos e `changeAppointmentStatus()` |
@@ -52,7 +56,7 @@ Duas instâncias Axios configuradas com `baseURL = import.meta.env.VITE_API_URL 
 
 | Arquivo | Funções principais |
 |---------|--------------------|
-| `format.ts` | `formatCurrency()`, `formatDate()`, `formatDateTime()`, `parseDecimalValue()`, `tryParseDecimal()`, `tryParseDecimalNumber()` |
+| `format.ts` | `formatCurrency()`, `formatDate()` (com parsing local seguro para `YYYY-MM-DD`), `formatDateTime()`, `parseDecimalValue()`, `tryParseDecimal()`, `tryParseDecimalNumber()` |
 | `masks.ts` | Máscaras e validações de CPF, CNPJ, telefone (E.164/local), CEP e placa (padrão antigo e Mercosul) |
 | `errors.ts` | `extractApiErrorMessage()` e `extractFieldErrors()` para traduzir respostas de erro DRF |
 | `utils.ts` | Helper `cn()` (`clsx` + `tailwind-merge`) |

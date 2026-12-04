@@ -161,6 +161,76 @@ Retorna resumo do período (ordens, faturamento, bruto/taxas/líquido recebidos)
 
 ---
 
+## Vendas Diretas e Orçamentos
+
+### Vendas Diretas (`sales`)
+```text
+GET/POST/PATCH/DELETE /api/sales/                  — CRUD de vendas de balcão (filtros: status, date_from, date_to, search)
+POST /api/sales/{id}/change-status/                — Transição de status (OPEN → DONE | CANCELLED)
+POST /api/sales/{id}/discount/                     — Aplicar/atualizar desconto na venda
+GET/POST /api/sales/{id}/payments/                 — Listar ou registrar pagamentos (único ou em lote)
+DELETE /api/sales/{id}/payments/{pid}/             — Estornar pagamento (Admin/Gerente)
+```
+
+### Orçamentos (`budgets`)
+```text
+GET/POST/PATCH/DELETE /api/budgets/                — CRUD de orçamentos (Admin, Gerente, Atendente)
+POST /api/budgets/{id}/approve/                    — Aprovar orçamento
+POST /api/budgets/{id}/reject/                     — Recusar orçamento ({ "rejection_reason": "..." })
+```
+
+---
+
+## Módulo Financeiro (`finance`)
+
+Todos os endpoints exigem `IsManagerOrAdmin` e aceitam `tz` (ex.: `America/Cuiaba`) para respeitar o fuso horário local do usuário.
+
+### Contas a Pagar e Receber
+```text
+GET    /api/finance/entries/                — Listar (filtros: date_from, date_to, reference_month=YYYY-MM, entry_type, category, status, is_recurring, overdue_only, search)
+POST   /api/finance/entries/                — Criar lançamento (avulso com due_date ou fixo mensal com is_recurring=true)
+PATCH  /api/finance/entries/{id}/           — Atualizar lançamento (aceita reference_month para despesas fixas)
+DELETE /api/finance/entries/{id}/           — Excluir lançamento
+GET    /api/finance/entries/summary/        — Totais do período/mês (pending_payables, pending_receivables, overdue_payables, fixed_payables, fixed_payables_paid, fixed_payables_pending, reference_month)
+POST   /api/finance/entries/{id}/mark-paid/ — Dar baixa ({ "reference_month": "YYYY-MM", "payment_method": "PIX" })
+POST   /api/finance/entries/{id}/reopen/    — Estornar baixa ({ "reference_month": "YYYY-MM" }) sem afetar outros meses em despesas fixas
+POST   /api/finance/entries/{id}/cancel/    — Cancelar lançamento
+```
+
+### Relatórios Financeiros e Gerenciais
+```text
+GET /api/finance/reports/dre/?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&tz=...
+GET /api/finance/reports/cash-summary/?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&tz=...
+GET /api/finance/reports/cash-flow/?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&tz=...
+GET /api/finance/reports/service-orders/?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&tz=...
+GET /api/finance/reports/budgets/?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&tz=...
+GET /api/finance/reports/clients-vehicles/?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&tz=...
+GET /api/finance/reports/services/?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&tz=...
+GET /api/finance/reports/products/?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD&tz=...
+```
+
+---
+
+## Módulo Fiscal (`fiscal`)
+
+```text
+GET/PUT/PATCH /api/fiscal/config/                  — Configuração fiscal da oficina (Admin/Gerente)
+POST          /api/fiscal/config/certificate/      — Upload do Certificado Digital A1 (.pfx/.p12 + senha)
+POST          /api/fiscal/config/mock-certificate/ — Gerar certificado simulado (apenas provedor MOCK)
+
+GET  /api/fiscal/documents/                        — Listar notas (filtros: document_type, status, environment, provider, service_order, sale, date_from, date_to, search)
+GET  /api/fiscal/documents/summary/                — Totais autorizados e contagem por tipo/status
+POST /api/fiscal/documents/emit/                   — Emitir NF-e, NFC-e ou NFS-e ({ "document_type", "service_order_id" | "sale_id" })
+POST /api/fiscal/documents/{id}/sync/              — Sincronizar status no provedor
+POST /api/fiscal/documents/{id}/cancel/            — Cancelar nota autorizada ({ "reason": "..." })
+GET  /api/fiscal/documents/{id}/pdf/               — Visualizar/baixar DANFE/DANFSE em PDF
+GET  /api/fiscal/documents/{id}/xml/               — Baixar XML autorizado
+
+POST /api/webhooks/fiscal/                         — Webhook idempotente (header X-Fiscal-Webhook-Token quando configurado)
+```
+
+---
+
 ## OpenAPI (Somente Desenvolvimento)
 
 Quando `DEBUG=True`, a documentação interativa fica disponível em:

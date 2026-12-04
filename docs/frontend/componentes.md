@@ -41,10 +41,18 @@ Modal reutilizável renderizado via **`createPortal(..., document.body)`**:
 
 ---
 
+## Componentes de Financeiro e Fiscal (`src/components/finance/`, `src/components/fiscal/`)
+
+- **`ReportHeader` (`finance/`):** cabeçalho padronizado para relatórios com filtros de data (`De`/`Até`) e botão de exportação CSV.
+- **`FiscalDocumentsCard` (`fiscal/`):** cartão reutilizado em `ServiceOrderDetail` e `SaleDetail` para emissão de NF-e, NFC-e e NFS-e, acompanhamento de status, cancelamento e download de PDF/XML.
+
+---
+
 ## Componentes de Configurações (`src/components/settings/`)
 
 - **`PaymentMachinesSettings`:** CRUD de maquininhas e matriz de taxas (débito, PIX na maquininha e faixas de crédito 1x–24x com `%` e taxa fixa).
 - **`PixAccountsSettings`:** CRUD de contas/chaves PIX e definição de conta padrão.
+- **`FiscalSettings`:** configuração do emitente, ambiente (Homologação/Produção), escolha de provedor (`Mock`, `Nuvem Fiscal`, `Focus NFe`), séries/numeração, CSC e upload de Certificado Digital A1 (ou geração de certificado simulado no modo Mock).
 - **`DesktopAppSettings`:** detecção do sistema operacional atual (Windows/Linux) e botões de download dos instaladores (`.exe`, `.AppImage`, `.rpm`, `.deb`).
 
 ---

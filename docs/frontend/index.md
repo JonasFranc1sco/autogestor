@@ -36,12 +36,14 @@ front/
     ├── App.tsx               # BrowserRouter/HashRouter, React.lazy e ProtectedRoute
     ├── index.css             # Tailwind v4, tokens oklch, View Transitions e .sidebar-scroll
     ├── contexts/             # AuthContext, ThemeContext
-    ├── services/             # 20 módulos de integração com a API + paginação
-    ├── pages/                # 19 páginas (Landing, Auth, Operação, Cadastros, Financeiro)
+    ├── services/             # 24 módulos de integração com a API + paginação
+    ├── pages/                # 30 páginas (Operação, Cadastros + pages/finance/*)
     ├── components/
-    │   ├── layout/           # AppLayout, Sidebar, PageLayout, Dialog, ProfileDialog, AddressForm
+    │   ├── layout/           # AppLayout, Sidebar, FinanceLayout, FinanceSidebar, PageLayout, Dialog, ProfileDialog, AddressForm
     │   ├── dialogs/          # PaymentDialog, Client/Vehicle/ProductFormDialog
-    │   ├── settings/         # PaymentMachinesSettings, PixAccountsSettings, DesktopAppSettings
+    │   ├── finance/          # ReportHeader
+    │   ├── fiscal/           # FiscalDocumentsCard
+    │   ├── settings/         # PaymentMachinesSettings, PixAccountsSettings, FiscalSettings, DesktopAppSettings
     │   └── ui/               # SearchableSelect, Pagination, ThemeToggle, Form, shadcn/*
     └── lib/                  # format.ts, masks.ts, errors.ts, utils.ts
 ```

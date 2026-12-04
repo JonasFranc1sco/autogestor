@@ -12,12 +12,12 @@ multi-tenancy, fluxos de autenticação, empacotamento desktop e padrões adotad
 │                    FRONTEND (Web SPA + Desktop Electron)                │
 │                                                                         │
 │  ┌──────────────┐  ┌────────────────┐  ┌────────────┐  ┌─────────────┐ │
-│  │ 19 Páginas   │  │ Componentes    │  │ Contexts   │  │ 20 Serviços │ │
-│  │ (React.lazy) │  │ AppLayout      │  │ AuthCtx    │  │ api.ts      │ │
-│  │              │  │ Sidebar/Drawer │  │ ThemeCtx   │  │ auth, token │ │
+│  │ 30 Páginas   │  │ Componentes    │  │ Contexts   │  │ 24 Serviços │ │
+│  │ (React.lazy) │  │ AppLayout /    │  │ AuthCtx    │  │ api.ts      │ │
+│  │              │  │ FinanceLayout  │  │ ThemeCtx   │  │ auth, token │ │
 │  │ Landing, OS, │  │ Dialog (Portal)│  │            │  │ serviceOrder│ │
-│  │ Budget, Cash,│  │ SearchableSel. │  │            │  │ payment, ...│ │
-│  │ Reports, ... │  │ Settings, ui/* │  │            │  │             │ │
+│  │ Sales, Budget│  │ SearchableSel. │  │            │  │ sale, budget│ │
+│  │ Finance, ... │  │ Fiscal, ui/*   │  │            │  │ finance, ...│ │
 │  └──────────────┘  └────────────────┘  └────────────┘  └─────────────┘ │
 │                                                                         │
 │  ┌──────────────────────────────┐  ┌─────────────────────────────────┐ │
@@ -41,6 +41,9 @@ multi-tenancy, fluxos de autenticação, empacotamento desktop e padrões adotad
 │  ┌────────┐ ┌────────┐ ┌─────────────┐ ┌──────────┐ ┌────────┐         │
 │  │products│ │services│ │service_order│ │scheduling│ │payments│         │
 │  └────────┘ └────────┘ └─────────────┘ └──────────┘ └────────┘         │
+│  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐                           │
+│  │ sales  │ │budgets │ │finance │ │ fiscal │                           │
+│  └────────┘ └────────┘ └────────┘ └────────┘                           │
 └─────────────────────────────────────────────────────────────────────────┘
                                     │
                                     │ SQL (psycopg 3 / dj-database-url)
@@ -51,8 +54,9 @@ multi-tenancy, fluxos de autenticação, empacotamento desktop e padrões adotad
 │  core_workshop, core_address, users_user, clients_client,               │
 │  vehicles_vehicle, employees_employee, products_product,                │
 │  products_stockmovement, services_service, service_order_*,             │
-│  scheduling_appointment, payments_paymentmachine*,                      │
-│  payments_pixaccount, payments_payment, token_blacklist_*               │
+│  sales_sale*, budgets_budget, scheduling_appointment,                   │
+│  payments_paymentmachine*, payments_pixaccount, payments_payment,       │
+│  finance_financialentry*, fiscal_*, token_blacklist_*                   │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -85,11 +89,15 @@ api/
 ├── clients/                     # Clientes PF/PJ + endereço
 ├── vehicles/                    # Veículos + histórico de OS por veículo
 ├── employees/                   # Funcionários/mecânicos + endereço
-├── products/                    # Produtos + StockMovement + serviço de estoque
-├── services/                    # Catálogo de serviços
+├── products/                    # Produtos (com NCM/CFOP/CSOSN/CEST) + StockMovement (NF entrada)
+├── services/                    # Catálogo de serviços (com LC 116 / ISS e terceirização)
 ├── service_order/               # OS, itens (serviços/peças), eventos e anexos
+├── sales/                       # Vendas diretas de balcão + itens + baixa de estoque
+├── budgets/                     # Orçamentos com aprovação/recusa e rastreio de conversão
 ├── scheduling/                  # Agenda / agendamentos
-└── payments/                    # Maquininhas, taxas por parcela, contas PIX e pagamentos
+├── payments/                    # Maquininhas, taxas por parcela, contas PIX e pagamentos (OS/Venda)
+├── finance/                     # Contas a Pagar/Receber (pagamentos mensais de fixas), DRE, Caixa e Relatórios
+└── fiscal/                      # Configuração fiscal, NF-e/NFC-e/NFS-e, provedores plugáveis e webhooks
 ```
 
 ---
@@ -121,12 +129,14 @@ front/
     ├── App.tsx                  # BrowserRouter/HashRouter + React.lazy + ProtectedRoute
     ├── index.css                # Tailwind v4, tokens oklch, View Transitions, .sidebar-scroll
     ├── contexts/                # AuthContext, ThemeContext
-    ├── services/                # 20 módulos Axios/tipagem + paginação
-    ├── pages/                   # 19 páginas (Landing, Login, Dashboard, OS, Budget, ...)
+    ├── services/                # 24 módulos Axios/tipagem + paginação
+    ├── pages/                   # 30 páginas (Operação, Cadastros + pages/finance/*)
     ├── components/
-    │   ├── layout/              # AppLayout, Sidebar, PageLayout, Dialog, ProfileDialog, AddressForm
+    │   ├── layout/              # AppLayout, Sidebar, FinanceLayout, FinanceSidebar, PageLayout, Dialog, ProfileDialog, AddressForm
     │   ├── dialogs/             # PaymentDialog, Client/Vehicle/ProductFormDialog
-    │   ├── settings/            # PaymentMachinesSettings, PixAccountsSettings, DesktopAppSettings
+    │   ├── finance/             # ReportHeader
+    │   ├── fiscal/              # FiscalDocumentsCard
+    │   ├── settings/            # PaymentMachinesSettings, PixAccountsSettings, FiscalSettings, DesktopAppSettings
     │   └── ui/                  # SearchableSelect, Pagination, ThemeToggle, Form, shadcn/*
     └── lib/                     # format.ts, masks.ts, errors.ts, utils.ts
 ```

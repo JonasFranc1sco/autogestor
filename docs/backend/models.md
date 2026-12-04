@@ -2,7 +2,7 @@
 
 Referência de todos os modelos de domínio do sistema.
 
-**Multi-tenant:** todo modelo de negócio (`Client`, `Employee`, `Vehicle`, `Product`, `StockMovement`, `Service`, `ServiceOrder`, `Appointment`, `PaymentMachine`, `PixAccount`, `Payment`) possui `workshop → core.Workshop`. O isolamento automático por oficina é aplicado em `api/core/tenancy.py`.
+**Multi-tenant:** todo modelo de negócio (`Client`, `Employee`, `Vehicle`, `Product`, `StockMovement`, `Service`, `ServiceOrder`, `Sale`, `Budget`, `Appointment`, `PaymentMachine`, `PixAccount`, `Payment`, `FinancialEntry`, `WorkshopFiscalConfig`, `FiscalDocument`) possui `workshop → core.Workshop`. O isolamento automático por oficina é aplicado em `api/core/tenancy.py`.
 
 ---
 
@@ -52,8 +52,10 @@ Referência de todos os modelos de domínio do sistema.
 ```
 
 - **`core.BaseModel`** (abstrato): `id` (`UUIDField`), `created_at`, `updated_at`, `is_active`.
-- **`core.Address`** (compartilhado via `OneToOne` com `SET_NULL`): `cep`, `street`, `number`, `neighborhood`, `city`, `state`, `complement`.
+- **`core.Address`** (compartilhado via `OneToOne` com `SET_NULL`): `cep`, `street`, `number`, `neighborhood`, `city`, `state`, `ibge_code` (código IBGE de 7 dígitos para emissão fiscal), `complement`.
 - **`users.User`**: papéis `ADMIN`, `MANAGER`, `ATTENDANT`, `MECHANIC`.
+- **`products.Product` e `StockMovement`**: produtos incluem campos tributários (`ncm`, `cest`, `cfop`, `csosn`, `origin`, `unit`); movimentações de entrada (`IN`) aceitam `invoice_number` e `invoice_access_key` (44 dígitos), além do vínculo opcional `sale`.
+- **`services.Service`**: inclui categoria, comissão personalizada, terceirização (`is_outsourced`, `outsourced_cost`) e campos fiscais (`lc116_code`, `iss_rate`).
 
 ---
 
@@ -143,9 +145,50 @@ Referência de todos os modelos de domínio do sistema.
             └──────────────────────────────────────────────┘
 ```
 
-- Uma mesma OS aceita **múltiplos pagamentos** (ex.: parte em PIX + parte em Cartão de Crédito 3x).
+- Uma mesma OS (ou Venda) aceita **múltiplos pagamentos** (ex.: parte em PIX + parte em Cartão de Crédito 3x).
 - Na criação (`Payment.save()`), `apply_machine_fee()` consulta `PaymentMachineFee` e salva um **snapshot** das taxas (`fee_percentage`, `fee_fixed`, `fee_amount`, `net_amount`), garantindo que futuras alterações na tabela de taxas não modifiquem o histórico de caixa.
 - Constraints garantem: `amount > 0`, `1 <= installments <= 24`, somente `CREDIT` permite `installments > 1`, e `fee_amount <= amount`.
+
+---
+
+## Vendas Diretas e Orçamentos (`sales`, `budgets`)
+
+- **`sales.Sale`** + **`sales.SaleProduct`**: venda direta de balcão com numeração sequencial por oficina, cliente opcional, vendedor, desconto, `total_price` recalculado, status (`OPEN`, `DONE`, `CANCELLED`), baixa automática de estoque e pagamentos integrados (`Payment.sale`).
+- **`budgets.Budget`**: orçamento persistido por oficina com numeração sequencial, cliente/veículo (cadastrados ou texto livre), itens em JSON, desconto, `total_price`, status (`PENDING`, `APPROVED`, `REJECTED`) e motivo de recusa obrigatório ao rejeitar.
+
+---
+
+## Financeiro (`finance`)
+
+```text
+┌────────────────────────────────────┐        ┌────────────────────────────────────┐
+│          FinancialEntry            │  1:N   │       FinancialEntryPayment        │
+├────────────────────────────────────┤───────>├────────────────────────────────────┤
+│ workshop FK → Workshop             │        │ entry FK → FinancialEntry (CASCADE)│
+│ entry_type: PAYABLE | RECEIVABLE   │        │ reference_month (DateField, dia 1) │
+│ category: PARTS | COMMISSION |     │        │ amount (snapshot pago no mês)      │
+│   PAYROLL | OUTSOURCED_SERVICE |   │        │ paid_at (DateTime)                 │
+│   FIXED_EXPENSE | TAXES |          │        │ payment_method?, pix_account FK?   │
+│   SALES_RECEIVABLE | OTHER         │        │ paid_by FK?, notes?                │
+│ status: PENDING | PAID | CANCELLED │        └────────────────────────────────────┘
+│ description, counterparty, amount  │         UniqueConstraint(entry, reference_month)
+│ is_recurring (Fixa mensal)         │
+│ due_date?, paid_at?                │
+│ payment_method?, pix_account FK?   │
+└────────────────────────────────────┘
+```
+
+- **Lançamentos avulsos (`is_recurring=False`)**: exigem `due_date` e controlam `status`/`paid_at` diretamente no `FinancialEntry`.
+- **Despesas/receitas fixas mensais (`is_recurring=True`)**: não exigem vencimento único; as baixas são registradas por competência mensal em `FinancialEntryPayment` (`reference_month` normalizado para o 1º dia do mês).
+  - Uma despesa fixa paga em um mês (`ex.: 2026-12`) volta automaticamente a aparecer como **Pendente** no mês seguinte (`2027-01`), preservando o histórico e o valor efetivamente pago em cada mês para Regime de Caixa e DRE.
+
+---
+
+## Módulo Fiscal (`fiscal`)
+
+- **`fiscal.WorkshopFiscalConfig`** (`OneToOne` com `Workshop`): ambiente (`HOMOLOGATION`/`PRODUCTION`), provedor padrão e overrides opcionais por tipo (`MOCK`, `NUVEM_FISCAL`, `FOCUS_NFE`), dados do emitente (razão social, IE, IM, CNAE, regime tributário), séries/numeração (NF-e, NFC-e, RPS NFS-e), credenciais CSC e metadados do certificado digital A1.
+- **`fiscal.FiscalDocument`**: documentos fiscais (`NFE`, `NFCE`, `NFSE`) vinculados a `ServiceOrder` ou `Sale`, com status (`DRAFT`, `PROCESSING`, `AUTHORIZED`, `REJECTED`, `CANCELLED`), número, série, chave de acesso (44 dígitos), protocolo, código de verificação, XML/URLs de PDF e XML, justificativa de cancelamento e snapshots de payload/resposta.
+- **`fiscal.FiscalWebhookEvent`**: log idempotente por `event_id` único dos eventos recebidos via `POST /api/webhooks/fiscal/`.
 
 ---
 
@@ -158,6 +201,7 @@ Todas as constraints de unicidade são escopadas por `workshop` e filtradas para
 - `Vehicle.license_plate`
 - `Product.barcode` e `Product.reference_code`
 - `Service.name`
-- `ServiceOrder.number`
+- `ServiceOrder.number`, `Sale.number` e `Budget.number`
 - `PaymentMachine.name` e `PaymentMachineFee(machine, method, installments)`
 - `PixAccount.name`
+- `FinancialEntryPayment(entry, reference_month)`

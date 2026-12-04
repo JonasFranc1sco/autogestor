@@ -9,7 +9,8 @@ Todas as rotas são carregadas sob demanda com **`React.lazy`** + **`Suspense`**
 - **Roteador automático (`App.tsx`):** usa `BrowserRouter` na Web e alterna automaticamente para `HashRouter` quando a aplicação roda sob protocolo `file:` (Electron empacotado).
 - **`RootRoute` (`/`):** redireciona para `/dashboard` se houver sessão ativa; caso contrário exibe a `LandingPage`.
 - **`ProtectedRoute`:** bloqueia rotas autenticadas e restringe páginas administrativas por lista de papéis (`ADMIN`, `MANAGER`, `ATTENDANT`, `MECHANIC`).
-- **`AppLayout`:** envolve todas as páginas internas com header mobile, drawer/sidebar responsiva e área rolável do `<Outlet />`.
+- **`AppLayout`:** envolve as páginas operacionais com header mobile, drawer/sidebar responsiva e área rolável do `<Outlet />`.
+- **`FinanceLayout`:** envolve a área dedicada **`/financeiro`** (`ADMIN` e `MANAGER`) com `FinanceSidebar` própria.
 
 ---
 
@@ -30,19 +31,38 @@ Todas as rotas são carregadas sob demanda com **`React.lazy`** + **`Suspense`**
 |------|--------|--------|---------------------|
 | `/dashboard` | `Dashboard.tsx` | Todos | Saudação dinâmica, 4 cards de resumo (OS abertas, em atendimento, faturamento do mês, clientes/veículos), ações rápidas com atalho `openCreate`, OS recentes e alertas de estoque baixo |
 | `/os` | `ServiceOrders.tsx` | Todos (criar: não-mecânico) | Listagem paginada com filtros de status, marca, modelo, mecânico e busca (incluindo placa); modal de criação com múltiplos serviços (catálogo ou livre) e peças, além de atalhos para criar cliente/veículo/produto sem sair do fluxo |
-| `/os/:id` | `ServiceOrderDetail.tsx` | Todos | Ficha unificada da OS: identificação, edição de serviços/peças/hodômetro/desconto, máquina de transições de status (abre guia de pagamento ao concluir OS com saldo), pagamentos e estorno, observações, anexos (upload/download/exclusão) e timeline de histórico |
+| `/os/:id` | `ServiceOrderDetail.tsx` | Todos | Ficha unificada da OS: identificação, edição de serviços/peças/hodômetro/desconto, máquina de transições de status (abre guia de pagamento ao concluir OS com saldo), pagamentos e estorno, emissão de documentos fiscais (NF-e/NFC-e/NFS-e), observações, anexos e timeline de histórico |
+| `/vendas` | `Sales.tsx` | `ADMIN`, `MANAGER`, `ATTENDANT` | Listagem paginada de vendas diretas de balcão com filtro de período, status e busca |
+| `/vendas/:id` | `SaleDetail.tsx` | `ADMIN`, `MANAGER`, `ATTENDANT` | Detalhe da venda direta com itens, desconto, pagamentos/estorno e emissão de NF-e/NFC-e |
 | `/agenda` | `Agenda.tsx` | Todos (criar/editar: não-mecânico) | Agendamentos paginados com filtro por período (`date_from`/`date_to`), busca, atalhos de cadastro de cliente/veículo e ações rápidas de status (`Realizado`, `Não compareceu`, `Cancelar`) |
 | `/clientes` | `Clients.tsx` | `ADMIN`, `MANAGER`, `ATTENDANT` | CRUD paginado de clientes PF/PJ, validação de CPF/CNPJ, busca automática de CEP e atalho para cadastrar veículo direto para o cliente |
 | `/veiculos` | `Vehicles.tsx` | Todos (gerenciar: não-mecânico) | CRUD paginado de veículos com busca por placa, validação de placa Mercosul/antiga e auto-preenchimento ao digitar placa já cadastrada |
-| `/orcamento` | `Budget.tsx` | `ADMIN`, `MANAGER`, `ATTENDANT` | Montagem rápida de orçamento (sem persistência no banco) puxando dados opcionais de cliente/veículo/catálogo ou texto livre, impressão/PDF e modal pós-impressão |
-| `/produtos` | `Products.tsx` | Todos (gerenciar: não-mecânico) | CRUD paginado de produtos com preço de custo/margem/venda, estoque mínimo e badge visual de estoque baixo |
-| `/servicos` | `Services.tsx` | Todos (gerenciar: `ADMIN`/`MANAGER`) | CRUD paginado do catálogo de serviços com responsável padrão e precificação |
-| `/estoque` | `Stock.tsx` | `ADMIN`, `MANAGER` | Histórico paginado de movimentações (`IN`, `OUT`, `ADJUST`) com filtro por produto e lançamento manual de entrada/saída/ajuste |
-| `/caixa` | `CashRegister.tsx` | `ADMIN`, `MANAGER`, `ATTENDANT` | Fechamento diário por data com cards de Total recebido, Taxas de maquininha e Total líquido, tabela por forma de pagamento e resumos por maquininha e por conta PIX |
-| `/relatorios` | `Reports.tsx` | `ADMIN`, `MANAGER` | Desempenho por período (`De` / `Até`), exportação em CSV, top serviços/peças, produtividade por mecânico e recebimentos por forma (bruto, taxas e líquido) |
-| `/funcionarios` | `Employees.tsx` | `ADMIN`, `MANAGER` | CRUD paginado de funcionários/mecânicos com CPF, RG e endereço |
-| `/usuarios` | `Users.tsx` | `ADMIN`, `MANAGER` (criar/desativar: `ADMIN`) | Gestão de contas de acesso e papéis da oficina |
-| `/configuracoes` | `Settings.tsx` | `ADMIN`, `MANAGER` | Interface em 4 abas: **Dados da oficina** (com upload/remoção de logo), **Maquininhas e taxas**, **Contas PIX** e **Aplicativo** (downloads Windows/Linux) |
+| `/orcamento` | `Budget.tsx` | `ADMIN`, `MANAGER`, `ATTENDANT` | Criação/gestão de orçamentos (com aprovação, recusa com motivo e impressão/PDF) puxando dados opcionais de cliente/veículo/catálogo ou texto livre |
+| `/produtos` | `Products.tsx` | Todos (gerenciar: não-mecânico) | CRUD paginado de produtos com preço de custo/margem/venda, dados fiscais (NCM, CFOP, CSOSN, CEST, origem), estoque mínimo e badge visual de estoque baixo |
+| `/servicos` | `Services.tsx` | Todos (gerenciar: `ADMIN`/`MANAGER`) | CRUD paginado do catálogo de serviços com responsável padrão, precificação, terceirização e dados fiscais (LC 116 / ISS) |
+| `/estoque` | `Stock.tsx` | `ADMIN`, `MANAGER` | Histórico paginado de movimentações (`IN`, `OUT`, `ADJUST`) com filtro por produto, número/chave de NF de entrada e lançamento manual |
+
+> As rotas legadas `/funcionarios`, `/caixa`, `/relatorios`, `/usuarios` e `/configuracoes` redirecionam automaticamente para `/financeiro/*`.
+
+---
+
+## Área Financeiro & Relatórios (`FinanceLayout` — `ADMIN`, `MANAGER`)
+
+| Rota | Página | Principais Recursos |
+|------|--------|---------------------|
+| `/financeiro` | `finance/FinanceDre.tsx` | Demonstrativo Gerencial (DRE) por período com faturamento bruto/líquido, % de custos operacionais, despesas fixas/competência e exportação CSV |
+| `/financeiro/caixa` | `finance/FinanceCash.tsx` | Caixa detalhado por período (Produtos vs Serviços, formas de pagamento, maquininhas, contas PIX, descontos e taxas) |
+| `/financeiro/contas` | `finance/FinanceEntries.tsx` | Contas a Pagar e Receber com seletor mensal (`< Mês >`), filtro livre de datas (`De`/`Até`), cards com total pago/pendente no mês, controle de competência mensal para despesas fixas (voltam a ficar pendentes no mês seguinte) e modal de baixa explícito por mês |
+| `/financeiro/fluxo-caixa` | `finance/FinanceCashFlow.tsx` | Regime de Caixa por período com fluxo diário acumulado, extrato de movimentações (exibindo competência `Ref. MM/YYYY` em fixas) e pendências em aberto |
+| `/financeiro/notas-fiscais` | `finance/FinanceFiscalDocuments.tsx` | Painel de NF-e, NFC-e e NFS-e com filtros por período/tipo/status, resumo de valores autorizados, sincronização, cancelamento e download de PDF/XML |
+| `/financeiro/relatorios/os` | `finance/ReportServiceOrders.tsx` | Relatório de Ordens de Serviço por status, receita concluída e tempo médio de fechamento |
+| `/financeiro/relatorios/orcamentos` | `finance/ReportBudgets.tsx` | Relatório de Orçamentos (aprovados, recusados, taxa de conversão e motivos de recusa) |
+| `/financeiro/relatorios/clientes-veiculos` | `finance/ReportClientsVehicles.tsx` | Relatório de clientes novos/cadastrados e veículos recorrentes |
+| `/financeiro/relatorios/servicos` | `finance/ReportServices.tsx` | Relatório de serviços por categoria, comissões por técnico e serviços terceirizados |
+| `/financeiro/relatorios/produtos` | `finance/ReportProducts.tsx` | Relatório de estoque atual, produtos mais vendidos, margem e agrupamento por fornecedor |
+| `/financeiro/funcionarios` | `Employees.tsx` | CRUD paginado de funcionários/mecânicos com CPF, RG, salário base, comissão e endereço |
+| `/financeiro/usuarios` | `Users.tsx` | Gestão de contas de acesso e papéis da oficina (criar/desativar: `ADMIN`) |
+| `/financeiro/configuracoes` | `Settings.tsx` | Interface em 5 abas: **Dados da oficina** (com logotipo), **Maquininhas e taxas**, **Contas PIX**, **Nota Fiscal** (configuração do emitente, provedor e certificado A1) e **Aplicativo** (downloads Windows/Linux) |
 
 ---
 
