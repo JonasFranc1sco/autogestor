@@ -39,6 +39,46 @@ class Product(BaseModel):
         help_text="Localização física na oficina (ex: Corredor A, Prateleira 3)"
     )
 
+    # Dados fiscais (NF-e / NFC-e)
+    ncm = models.CharField(
+        max_length=8,
+        blank=True,
+        null=True,
+        verbose_name="NCM",
+        help_text="Nomenclatura Comum do Mercosul (8 dígitos)",
+    )
+    cest = models.CharField(
+        max_length=7,
+        blank=True,
+        null=True,
+        verbose_name="CEST",
+        help_text="Código Especificador da Substituição Tributária (7 dígitos, opcional)",
+    )
+    cfop = models.CharField(
+        max_length=4,
+        default="5102",
+        verbose_name="CFOP",
+        help_text="CFOP padrão de saída (ex.: 5102)",
+    )
+    csosn = models.CharField(
+        max_length=4,
+        default="102",
+        verbose_name="CSOSN / CST ICMS",
+        help_text="Código de situação tributária do ICMS (ex.: 102 para Simples Nacional)",
+    )
+    origin = models.CharField(
+        max_length=1,
+        default="0",
+        verbose_name="Origem",
+        help_text="Origem da mercadoria (0 = Nacional)",
+    )
+    unit = models.CharField(
+        max_length=6,
+        default="UN",
+        verbose_name="Unidade",
+        help_text="Unidade comercial (UN, PC, LT, KG...)",
+    )
+
     class Meta(BaseModel.Meta):
         verbose_name = 'Produto'
         verbose_name_plural = 'Produtos'
@@ -97,6 +137,18 @@ class StockMovement(BaseModel):
         help_text="Delta da movimentação: positivo entra, negativo sai"
     )
     reason = models.CharField(max_length=255, help_text="Motivo da movimentação")
+    invoice_number = models.CharField(
+        max_length=40,
+        blank=True,
+        null=True,
+        verbose_name="Nº da NF de entrada",
+    )
+    invoice_access_key = models.CharField(
+        max_length=44,
+        blank=True,
+        null=True,
+        verbose_name="Chave de acesso da NF",
+    )
     service_order = models.ForeignKey(
         'service_order.ServiceOrder',
         on_delete=models.SET_NULL,

@@ -44,6 +44,27 @@ class Service(BaseModel):
         help_text="Garantia do serviço em dias (0 ou vazio = sem garantia)",
     )
 
+    # Dados fiscais (NFS-e)
+    lc116_code = models.CharField(
+        max_length=10,
+        default="14.01",
+        verbose_name="Código LC 116",
+        help_text="Item da Lista de Serviços LC 116/2003 (ex.: 14.01 — Manutenção de veículos)",
+    )
+    municipal_service_code = models.CharField(
+        max_length=30,
+        blank=True,
+        null=True,
+        verbose_name="Código de tributação municipal",
+    )
+    iss_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00")), MaxValueValidator(Decimal("100.00"))],
+        verbose_name="Alíquota ISS (%)",
+    )
+
     class Meta(BaseModel.Meta):
         verbose_name = 'Serviço'
         verbose_name_plural = 'Serviços'

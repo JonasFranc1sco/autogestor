@@ -15,7 +15,8 @@ class ProductsSerializer(serializers.ModelSerializer):
         model = Product
         fields = ['id', 'name', 'reference_code', 'barcode', 'description', 'application', 'supplier', 'brand',
                   'cost_price', 'margin_percentage', 'sale_price', 'stock_quantity', 'min_stock_quantity', 'warranty_days',
-                  'location', 'is_active', 'created_at', 'updated_at']
+                  'location', 'ncm', 'cest', 'cfop', 'csosn', 'origin', 'unit',
+                  'is_active', 'created_at', 'updated_at']
         read_only_fields = ['created_at', 'updated_at']
 
     def _validate_unique(self, value, field, label):
@@ -107,7 +108,8 @@ class StockMovementSerializer(serializers.ModelSerializer):
         model = StockMovement
         fields = [
             'id', 'product', 'product_name', 'movement_type', 'quantity',
-            'reason', 'service_order', 'sale', 'created_by', 'created_by_name',
+            'reason', 'invoice_number', 'invoice_access_key',
+            'service_order', 'sale', 'created_by', 'created_by_name',
             'stock_after', 'created_at',
         ]
         read_only_fields = ['id', 'created_by', 'created_at', 'stock_after']
@@ -138,6 +140,8 @@ class StockMovementSerializer(serializers.ModelSerializer):
             movement_type=validated_data["movement_type"],
             quantity=validated_data["quantity"],
             reason=validated_data.get("reason", ""),
+            invoice_number=validated_data.get("invoice_number"),
+            invoice_access_key=validated_data.get("invoice_access_key"),
             service_order=validated_data.get("service_order"),
             sale=validated_data.get("sale"),
             user=validated_data.get("created_by"),

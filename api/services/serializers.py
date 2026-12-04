@@ -20,6 +20,7 @@ class ServiceSerializer(serializers.ModelSerializer):
             "id", "name", "category", "description", "employee", "employee_id",
             "is_outsourced", "outsourced_cost", "commission_percentage",
             "cost_price", "margin_percentage", "sale_price", "warranty_days",
+            "lc116_code", "municipal_service_code", "iss_rate",
             "is_active", "created_at", "updated_at",
         ]
         read_only_fields = ["created_at", "updated_at"]

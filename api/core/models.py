@@ -32,6 +32,13 @@ class Address(models.Model):
     neighborhood = models.CharField(max_length=100)
     city = models.CharField(max_length=100)
     state = models.CharField(max_length=2)
+    ibge_code = models.CharField(
+        max_length=7,
+        blank=True,
+        null=True,
+        verbose_name="Código IBGE do município",
+        help_text="Código IBGE de 7 dígitos (ex.: 5103403)",
+    )
     complement = models.TextField(max_length=255, blank=True, null=True)
 
     def __str__(self):

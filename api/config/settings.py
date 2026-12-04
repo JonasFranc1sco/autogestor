@@ -96,6 +96,7 @@ INSTALLED_APPS = [
     'sales',
     'budgets',
     'finance',
+    'fiscal',
 ]
 
 REST_FRAMEWORK = {

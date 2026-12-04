@@ -6,7 +6,7 @@ from .validators import is_valid_cnpj, normalize_digits
 class AddressSerializer(serializers.ModelSerializer):
     class Meta:
         model = Address
-        fields = ['id', 'cep', 'street', 'number', 'neighborhood', 'city', 'state', 'complement']
+        fields = ['id', 'cep', 'street', 'number', 'neighborhood', 'city', 'state', 'ibge_code', 'complement']
 
 
 class NestedAddressModelSerializer(serializers.ModelSerializer):
