@@ -16,6 +16,7 @@ import {
 } from "@/services/employee.service";
 import { isInvalidPageError } from "@/services/pagination";
 import { maskCpf, maskCpfCnpj, maskPhone, isValidCpf, isValidPhone, phoneToE164, toLocalPhoneDigits, unmask } from "@/lib/masks";
+import { tryParseDecimal } from "@/lib/format";
 import { extractApiErrorMessage, extractFieldErrors } from "@/lib/errors";
 
 interface FormValues {
@@ -24,6 +25,8 @@ interface FormValues {
   phone: string;
   document_cpf: string;
   document_rg: string;
+  commission_percentage: string;
+  base_salary: string;
   address: AddressFormValues;
 }
 
@@ -33,6 +36,8 @@ const emptyForm: FormValues = {
   phone: "",
   document_cpf: "",
   document_rg: "",
+  commission_percentage: "0",
+  base_salary: "0",
   address: { ...emptyAddress },
 };
 
@@ -112,6 +117,8 @@ export default function EmployeesPage() {
       phone: toLocalPhoneDigits(employee.phone ?? ""),
       document_cpf: unmask(employee.document_cpf ?? ""),
       document_rg: employee.document_rg ?? "",
+      commission_percentage: employee.commission_percentage ?? "0",
+      base_salary: employee.base_salary ?? "0",
       address: employee.address
         ? {
             cep: employee.address.cep,
@@ -156,6 +163,8 @@ export default function EmployeesPage() {
       phone: phoneToE164(form.phone),
       document_cpf: form.document_cpf ? unmask(form.document_cpf) : null,
       document_rg: form.document_rg.trim() || null,
+      commission_percentage: tryParseDecimal(form.commission_percentage) ?? "0.00",
+      base_salary: tryParseDecimal(form.base_salary) ?? "0.00",
       address: hasAddress ? { ...form.address, complement: form.address.complement || "" } : null,
     };
 
@@ -325,6 +334,24 @@ export default function EmployeesPage() {
             onChange={(e) => setForm({ ...form, email: e.target.value })}
             placeholder="funcionario@email.com"
             error={fieldErrors.email}
+          />
+
+          <FormField
+            label="Comissão padrão (%)"
+            optional
+            inputMode="decimal"
+            value={form.commission_percentage}
+            onChange={(e) => setForm({ ...form, commission_percentage: e.target.value })}
+            placeholder="0,00"
+          />
+
+          <FormField
+            label="Salário base (R$)"
+            optional
+            inputMode="decimal"
+            value={form.base_salary}
+            onChange={(e) => setForm({ ...form, base_salary: e.target.value })}
+            placeholder="0,00"
           />
         </div>
 

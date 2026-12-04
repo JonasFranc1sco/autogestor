@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 const ROUTE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/os": "Ordens de Serviço",
+  "/vendas": "Vendas",
   "/agenda": "Agenda",
   "/clientes": "Clientes",
   "/veiculos": "Veículos",
@@ -23,6 +24,7 @@ const ROUTE_TITLES: Record<string, string> = {
 function getRouteTitle(pathname: string): string | null {
   if (ROUTE_TITLES[pathname]) return ROUTE_TITLES[pathname];
   if (pathname.startsWith("/os/")) return "Ordem de Serviço";
+  if (pathname.startsWith("/vendas/")) return "Venda";
   return null;
 }
 

@@ -4,11 +4,15 @@ import { AUTOCOMPLETE_PAGE_SIZE, DEFAULT_PAGE_SIZE, type Paginated } from "./pag
 export interface Service {
   id: string;
   name: string;
+  category?: string | null;
   description: string | null;
   employee: {
     id: string;
     name: string;
   } | null;
+  is_outsourced?: boolean;
+  outsourced_cost?: string;
+  commission_percentage?: string | null;
   cost_price?: string;
   margin_percentage?: string;
   sale_price: string;
@@ -19,8 +23,12 @@ export interface Service {
 
 export interface ServiceCreateData {
   name: string;
+  category?: string | null;
   description?: string | null;
   employee_id?: string | null;
+  is_outsourced?: boolean;
+  outsourced_cost?: string;
+  commission_percentage?: string | null;
   cost_price?: string;
   margin_percentage?: string;
   sale_price: string;

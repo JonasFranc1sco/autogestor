@@ -10,6 +10,8 @@ export interface Employee {
   address: Address | null;
   document_cpf: string | null;
   document_rg: string | null;
+  commission_percentage?: string;
+  base_salary?: string;
   created_at: string;
   updated_at: string;
 }
@@ -20,6 +22,8 @@ export interface EmployeeCreateData {
   email?: string | null;
   document_cpf?: string | null;
   document_rg?: string | null;
+  commission_percentage?: string;
+  base_salary?: string;
   address?: AddressCreateData | null;
 }
 

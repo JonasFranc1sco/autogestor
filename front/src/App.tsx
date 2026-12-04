@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { FinanceLayout } from "@/components/layout/FinanceLayout";
 
 const Login = lazy(() => import("@/pages/Login"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
@@ -20,8 +21,15 @@ const SaleDetailPage = lazy(() => import("@/pages/SaleDetail"));
 const BudgetPage = lazy(() => import("@/pages/Budget"));
 const StockPage = lazy(() => import("@/pages/Stock"));
 const AgendaPage = lazy(() => import("@/pages/Agenda"));
-const CashRegisterPage = lazy(() => import("@/pages/CashRegister"));
-const ReportsPage = lazy(() => import("@/pages/Reports"));
+const FinanceDrePage = lazy(() => import("@/pages/finance/FinanceDre"));
+const FinanceCashPage = lazy(() => import("@/pages/finance/FinanceCash"));
+const FinanceEntriesPage = lazy(() => import("@/pages/finance/FinanceEntries"));
+const FinanceCashFlowPage = lazy(() => import("@/pages/finance/FinanceCashFlow"));
+const ReportServiceOrdersPage = lazy(() => import("@/pages/finance/ReportServiceOrders"));
+const ReportBudgetsPage = lazy(() => import("@/pages/finance/ReportBudgets"));
+const ReportClientsVehiclesPage = lazy(() => import("@/pages/finance/ReportClientsVehicles"));
+const ReportServicesPage = lazy(() => import("@/pages/finance/ReportServices"));
+const ReportProductsPage = lazy(() => import("@/pages/finance/ReportProducts"));
 const UsersPage = lazy(() => import("@/pages/Users"));
 const SettingsPage = lazy(() => import("@/pages/Settings"));
 const RecoverPasswordPage = lazy(() => import("@/pages/RecoverPassword"));
@@ -88,7 +96,7 @@ function App() {
                 path="/funcionarios"
                 element={
                   <ProtectedRoute roles={["ADMIN", "MANAGER"]}>
-                    <EmployeesPage />
+                    <Navigate to="/financeiro/funcionarios" replace />
                   </ProtectedRoute>
                 }
               />
@@ -130,8 +138,8 @@ function App() {
               <Route
                 path="/caixa"
                 element={
-                  <ProtectedRoute roles={["ADMIN", "MANAGER", "ATTENDANT"]}>
-                    <CashRegisterPage />
+                  <ProtectedRoute roles={["ADMIN", "MANAGER"]}>
+                    <Navigate to="/financeiro/caixa" replace />
                   </ProtectedRoute>
                 }
               />
@@ -139,7 +147,7 @@ function App() {
                 path="/relatorios"
                 element={
                   <ProtectedRoute roles={["ADMIN", "MANAGER"]}>
-                    <ReportsPage />
+                    <Navigate to="/financeiro" replace />
                   </ProtectedRoute>
                 }
               />
@@ -147,7 +155,7 @@ function App() {
                 path="/usuarios"
                 element={
                   <ProtectedRoute roles={["ADMIN", "MANAGER"]}>
-                    <UsersPage />
+                    <Navigate to="/financeiro/usuarios" replace />
                   </ProtectedRoute>
                 }
               />
@@ -155,10 +163,31 @@ function App() {
                 path="/configuracoes"
                 element={
                   <ProtectedRoute roles={["ADMIN", "MANAGER"]}>
-                    <SettingsPage />
+                    <Navigate to="/financeiro/configuracoes" replace />
                   </ProtectedRoute>
                 }
               />
+            </Route>
+            <Route
+              path="/financeiro"
+              element={
+                <ProtectedRoute roles={["ADMIN", "MANAGER"]}>
+                  <FinanceLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<FinanceDrePage />} />
+              <Route path="caixa" element={<FinanceCashPage />} />
+              <Route path="contas" element={<FinanceEntriesPage />} />
+              <Route path="fluxo-caixa" element={<FinanceCashFlowPage />} />
+              <Route path="relatorios/os" element={<ReportServiceOrdersPage />} />
+              <Route path="relatorios/orcamentos" element={<ReportBudgetsPage />} />
+              <Route path="relatorios/clientes-veiculos" element={<ReportClientsVehiclesPage />} />
+              <Route path="relatorios/servicos" element={<ReportServicesPage />} />
+              <Route path="relatorios/produtos" element={<ReportProductsPage />} />
+              <Route path="funcionarios" element={<EmployeesPage />} />
+              <Route path="usuarios" element={<UsersPage />} />
+              <Route path="configuracoes" element={<SettingsPage />} />
             </Route>
             <Route path="/recuperar-senha" element={<RecoverPasswordPage />} />
             <Route

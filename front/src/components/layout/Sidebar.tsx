@@ -12,10 +12,7 @@ import {
   IconX,
   IconPackage,
   IconCalendar,
-  IconCash,
   IconChartBar,
-  IconSettings,
-  IconUserCog,
   IconFileDollar,
   IconShoppingCart,
 } from "@tabler/icons-react";
@@ -46,11 +43,7 @@ export function Sidebar({ onNavigate, onCloseMobile, mobileOpen = false }: Sideb
     { icon: IconBox, label: "Produtos", to: "/produtos" },
     { icon: IconTool, label: "Serviços", to: "/servicos" },
     { icon: IconPackage, label: "Estoque", to: "/estoque", roles: ["ADMIN", "MANAGER"] },
-    { icon: IconCash, label: "Caixa", to: "/caixa", roles: ["ADMIN", "MANAGER", "ATTENDANT"] },
-    { icon: IconChartBar, label: "Relatórios", to: "/relatorios", roles: ["ADMIN", "MANAGER"] },
-    { icon: IconUsers, label: "Funcionários", to: "/funcionarios", roles: ["ADMIN", "MANAGER"] },
-    { icon: IconUserCog, label: "Usuários", to: "/usuarios", roles: ["ADMIN", "MANAGER"] },
-    { icon: IconSettings, label: "Configurações", to: "/configuracoes", roles: ["ADMIN", "MANAGER"] },
+    { icon: IconChartBar, label: "Financeiro", to: "/financeiro", roles: ["ADMIN", "MANAGER"] },
   ];
 
   const visibleItems = navItems.filter((item) => !item.roles || item.roles.includes(userRole));
@@ -64,11 +57,6 @@ export function Sidebar({ onNavigate, onCloseMobile, mobileOpen = false }: Sideb
     >
       <div className="mb-4 flex shrink-0 items-center justify-between sm:mb-6">
         <div className="flex flex-1 flex-col items-center">
-          <IconCar
-            size={30}
-            className="mb-1.5 text-primary animate-logo-pulse"
-            stroke={2}
-          />
           <div className="text-lg font-bold tracking-wide sm:text-xl">
             AUTO<span className="text-primary">GESTOR</span>
           </div>

@@ -22,16 +22,24 @@ import { useAuth } from "@/contexts/AuthContext";
 
 interface FormValues {
   name: string;
+  category: string;
   description: string;
   employee_id: string;
+  is_outsourced: boolean;
+  outsourced_cost: string;
+  commission_percentage: string;
   cost_price: string;
   sale_price: string;
 }
 
 const emptyForm: FormValues = {
   name: "",
+  category: "",
   description: "",
   employee_id: "",
+  is_outsourced: false,
+  outsourced_cost: "0",
+  commission_percentage: "",
   cost_price: "0",
   sale_price: "",
 };
@@ -121,8 +129,12 @@ export default function ServicesPage() {
     setEditingId(service.id);
     setForm({
       name: service.name,
+      category: service.category ?? "",
       description: service.description ?? "",
       employee_id: service.employee?.id ?? "",
+      is_outsourced: Boolean(service.is_outsourced),
+      outsourced_cost: service.outsourced_cost ?? "0",
+      commission_percentage: service.commission_percentage ?? "",
       cost_price: service.cost_price ?? "0",
       sale_price: service.sale_price,
     });
@@ -144,10 +156,18 @@ export default function ServicesPage() {
 
     setSaving(true);
     const parsedCost = tryParseDecimal(form.cost_price);
+    const parsedOutsourcedCost = tryParseDecimal(form.outsourced_cost);
+    const parsedCommission = form.commission_percentage.trim()
+      ? tryParseDecimal(form.commission_percentage)
+      : null;
     const payload = {
       name: form.name.trim(),
+      category: form.category.trim() || null,
       description: form.description.trim() || null,
       employee_id: form.employee_id || null,
+      is_outsourced: form.is_outsourced,
+      ...(parsedOutsourcedCost !== null ? { outsourced_cost: parsedOutsourcedCost } : {}),
+      commission_percentage: parsedCommission,
       ...(parsedCost !== null ? { cost_price: parsedCost } : {}),
       sale_price: tryParseDecimal(form.sale_price) ?? "0.00",
     };
@@ -277,13 +297,24 @@ export default function ServicesPage() {
         maxWidth="max-w-lg"
       >
         <div className="grid grid-cols-1 gap-4">
-          <FormField
-            label="Nome"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            placeholder="Troca de óleo e filtro"
-            error={fieldErrors.name}
-          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField
+              label="Nome"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="Troca de óleo e filtro"
+              error={fieldErrors.name}
+            />
+
+            <FormField
+              label="Categoria"
+              optional
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              placeholder="Revisão, Freios, Motor..."
+              error={fieldErrors.category}
+            />
+          </div>
 
           <SearchableSelect
             label="Responsável"
@@ -317,6 +348,38 @@ export default function ServicesPage() {
               inputMode="decimal"
               error={fieldErrors.sale_price}
             />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField
+              label="Comissão específica (%)"
+              optional
+              value={form.commission_percentage}
+              onChange={(e) => setForm({ ...form, commission_percentage: e.target.value })}
+              placeholder="Usa padrão do técnico se vazio"
+              inputMode="decimal"
+            />
+
+            <div className="flex flex-col justify-end gap-2">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={form.is_outsourced}
+                  onChange={(e) => setForm({ ...form, is_outsourced: e.target.checked })}
+                  className="h-4 w-4 rounded border-border"
+                />
+                Serviço terceirizado
+              </label>
+              {form.is_outsourced && (
+                <FormField
+                  label="Custo terceirizado (R$)"
+                  value={form.outsourced_cost}
+                  onChange={(e) => setForm({ ...form, outsourced_cost: e.target.value })}
+                  placeholder="0,00"
+                  inputMode="decimal"
+                />
+              )}
+            </div>
           </div>
 
           <FormTextarea

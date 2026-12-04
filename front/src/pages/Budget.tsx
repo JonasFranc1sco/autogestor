@@ -6,6 +6,7 @@ import {
   IconTrash,
   IconPencil,
   IconFileDollar,
+  IconDeviceFloppy,
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { FormField, FormTextarea } from "@/components/ui/form";
@@ -16,6 +17,8 @@ import { getVehicles, type Vehicle } from "@/services/vehicle.service";
 import { getServices, type Service } from "@/services/service.service";
 import { getProducts, type Product } from "@/services/product.service";
 import { getWorkshop, type Workshop } from "@/services/workshop.service";
+import { createBudget } from "@/services/budget.service";
+import { extractApiErrorMessage } from "@/lib/errors";
 import { formatCurrency, formatDateTime, parseDecimalValue } from "@/lib/format";
 import { maskCep, maskCpfCnpj, maskPhone, toLocalPhoneDigits } from "@/lib/masks";
 
@@ -113,6 +116,7 @@ export default function BudgetPage() {
   ]);
   const [issuedAt, setIssuedAt] = useState<string>(() => new Date().toISOString());
   const [postPrintModalOpen, setPostPrintModalOpen] = useState(false);
+  const [savingBudget, setSavingBudget] = useState(false);
 
   const clientCache = useRef(new Map<string, Client>());
   const vehicleCache = useRef(new Map<string, Vehicle>());
@@ -261,6 +265,31 @@ export default function BudgetPage() {
 
     window.addEventListener("afterprint", handleAfterPrint, { once: true });
     window.print();
+  }
+
+  async function handleSaveBudget() {
+    if (grandTotal <= 0) {
+      toast.error("Adicione ao menos um item com valor antes de salvar o orçamento.");
+      return;
+    }
+    setSavingBudget(true);
+    try {
+      const saved = await createBudget({
+        client_id: selectedClient?.id ?? null,
+        client_name: selectedClient?.name ?? null,
+        vehicle_id: selectedVehicle?.id ?? null,
+        vehicle_label: selectedVehicle
+          ? `${selectedVehicle.brand} ${selectedVehicle.model}${selectedVehicle.license_plate ? ` (${selectedVehicle.license_plate})` : ""}`
+          : null,
+        total_price: grandTotal.toFixed(2),
+        notes: notes.trim() || null,
+      });
+      toast.success(`Orçamento #${saved.number} salvo no histórico.`);
+    } catch (error) {
+      toast.error(extractApiErrorMessage(error, "Não foi possível salvar o orçamento."));
+    } finally {
+      setSavingBudget(false);
+    }
   }
 
   const workshopData = workshop ?? user?.workshop ?? null;
@@ -643,7 +672,17 @@ export default function BudgetPage() {
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end">
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handleSaveBudget()}
+                disabled={savingBudget}
+                className="w-full sm:w-auto"
+              >
+                <IconDeviceFloppy size={16} />
+                {savingBudget ? "Salvando..." : "Salvar orçamento"}
+              </Button>
               <Button type="button" onClick={handlePrintOrSavePdf} className="w-full sm:w-auto">
                 <IconPrinter size={16} /> Imprimir / Salvar em PDF
               </Button>
