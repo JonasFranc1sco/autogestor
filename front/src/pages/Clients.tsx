@@ -15,10 +15,14 @@ import {
 import { isInvalidPageError } from "@/services/pagination";
 import { extractApiErrorMessage } from "@/lib/errors";
 import { maskCpfCnpj } from "@/lib/masks";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function ClientsPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
+  const canManageClients = user?.role !== "MECHANIC";
+  const canDeleteClients = user?.role === "ADMIN" || user?.role === "MANAGER";
   const [clients, setClients] = useState<Client[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -113,7 +117,7 @@ export default function ClientsPage() {
       searchPlaceholder="Buscar por nome, CPF/CNPJ ou e-mail..."
       searchValue={search}
       onSearchChange={setSearch}
-      onAdd={openCreate}
+      onAdd={canManageClients ? openCreate : undefined}
       addLabel="Novo Cliente"
     >
       <div className="rounded-2xl border border-border bg-surface">
@@ -135,7 +139,7 @@ export default function ClientsPage() {
                     <th className="px-4 py-3 max-sm:hidden">Documento</th>
                     <th className="px-4 py-3 max-md:hidden">Contato</th>
                     <th className="px-4 py-3 max-lg:hidden">Cidade</th>
-                    <th className="px-4 py-3 text-right">Ações</th>
+                    {canManageClients && <th className="px-4 py-3 text-right">Ações</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -153,37 +157,41 @@ export default function ClientsPage() {
                       <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-lg:hidden">
                         {client.address ? `${client.address.city}/${client.address.state}` : "—"}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="flex justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openVehicleFor(client)}
-                            aria-label={`Cadastrar veículo para ${client.name}`}
-                            title="Cadastrar veículo"
-                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-status-done/10 hover:text-status-done"
-                          >
-                            <IconCar size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEdit(client)}
-                            aria-label={`Editar ${client.name}`}
-                            title="Editar"
-                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                          >
-                            <IconPencil size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(client)}
-                            aria-label={`Remover ${client.name}`}
-                            title="Remover"
-                            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                          >
-                            <IconTrash size={16} />
-                          </button>
-                        </div>
-                      </td>
+                      {canManageClients && (
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openVehicleFor(client)}
+                              aria-label={`Cadastrar veículo para ${client.name}`}
+                              title="Cadastrar veículo"
+                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-status-done/10 hover:text-status-done"
+                            >
+                              <IconCar size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEdit(client)}
+                              aria-label={`Editar ${client.name}`}
+                              title="Editar"
+                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                            >
+                              <IconPencil size={16} />
+                            </button>
+                            {canDeleteClients && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(client)}
+                                aria-label={`Remover ${client.name}`}
+                                title="Remover"
+                                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <IconTrash size={16} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

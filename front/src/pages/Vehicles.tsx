@@ -22,6 +22,7 @@ export default function VehiclesPage() {
   const location = useLocation();
   const { user } = useAuth();
   const canManageVehicles = user?.role !== "MECHANIC";
+  const canDeleteVehicles = user?.role === "ADMIN" || user?.role === "MANAGER";
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -165,15 +166,17 @@ export default function VehiclesPage() {
                             >
                               <IconPencil size={16} />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(vehicle)}
-                              aria-label={`Remover ${vehicle.license_plate ?? "veículo"}`}
-                              title="Remover"
-                              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <IconTrash size={16} />
-                            </button>
+                            {canDeleteVehicles && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(vehicle)}
+                                aria-label={`Remover ${vehicle.license_plate ?? "veículo"}`}
+                                title="Remover"
+                                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                <IconTrash size={16} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       )}

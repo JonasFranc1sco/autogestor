@@ -116,3 +116,30 @@ class VehicleApiTests(APITestCase):
         response = self.client.post(VEHICLES_URL, self.payload(), format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("owner_id", response.data)
+
+    def test_only_admin_and_manager_can_delete_vehicle(self):
+        response = self.client.post(VEHICLES_URL, self.payload(), format="json")
+        vehicle_id = response.data["id"]
+
+        for role in (Role.ATTENDANT, Role.MECHANIC):
+            user = User.objects.create_user(
+                email=f"{role.lower()}@oficina.com",
+                password="senhaForte123",
+                full_name=role,
+                role=role,
+                workshop=self.workshop,
+            )
+            self.client.force_authenticate(user)
+            del_resp = self.client.delete(f"{VEHICLES_URL}{vehicle_id}/")
+            self.assertEqual(del_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+        manager = User.objects.create_user(
+            email="gerente@oficina.com",
+            password="senhaForte123",
+            full_name="Gerente",
+            role=Role.MANAGER,
+            workshop=self.workshop,
+        )
+        self.client.force_authenticate(manager)
+        del_resp = self.client.delete(f"{VEHICLES_URL}{vehicle_id}/")
+        self.assertEqual(del_resp.status_code, status.HTTP_204_NO_CONTENT)

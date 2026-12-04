@@ -34,37 +34,50 @@ class CanManageClients(BasePermission):
     def has_permission(self, request, view): # type: ignore
         if not request.user.is_authenticated:
             return False
-        
+
         if request.method in SAFE_METHODS:
             return True
-        
+
+        if request.method == "DELETE":
+            return request.user.role in [Role.ADMIN, Role.MANAGER]
+
         return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]
-    
+
+
 class CanManageProducts(BasePermission):
     def has_permission(self, request, view): # type: ignore
         if not request.user.is_authenticated:
             return False
-        
+
         if request.method in SAFE_METHODS:
             return True
-        
+
+        if request.method == "DELETE":
+            return request.user.role in [Role.ADMIN, Role.MANAGER]
+
         return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]
-    
+
 
 class CanManageVehicles(BasePermission):
     def has_permission(self, request, view): # type: ignore
         if not request.user.is_authenticated:
             return False
-        
+
         if request.method in SAFE_METHODS:
             return True
-        
+
+        if request.method == "DELETE":
+            return request.user.role in [Role.ADMIN, Role.MANAGER]
+
         return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]
-    
+
     def has_object_permission(self, request, view, obj): # type: ignore
         if request.method in SAFE_METHODS:
             return True
-        
+
+        if request.method == "DELETE":
+            return request.user.role in [Role.ADMIN, Role.MANAGER]
+
         return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]
     
 class CanManageEmployees(BasePermission):
@@ -102,9 +115,8 @@ class CanManageServiceOrders(BasePermission):
     Criação: atendimento e gestão (mecânico não cria OS com preços).
     Atualização: gestão, atendimento e mecânico (o ViewSet restringe os
     campos que o mecânico pode alterar).
-    Anexos: envio permitido para todos os papéis; remoção permitida para
-    gestão/atendimento e para o próprio mecânico autor do anexo.
-    Exclusão de OS / estorno de pagamento: apenas admin/gerente.
+    Anexos: envio permitido para todos os papéis.
+    Exclusão de OS, anexos e estorno de pagamento: apenas admin/gerente.
     """
 
     def has_permission(self, request, view): # type: ignore
@@ -123,20 +135,18 @@ class CanManageServiceOrders(BasePermission):
             return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]
 
         if request.method == "DELETE":
-            if action == "delete_attachment":
-                return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT, Role.MECHANIC]
             return request.user.role in [Role.ADMIN, Role.MANAGER]
 
         return request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT, Role.MECHANIC]
 
 
 class CanViewCashRegister(BasePermission):
-    """Caixa diário: visualização permitida para administração, gerência e atendimento."""
+    """Caixa diário: visualização restrita à administração e gerência."""
 
     def has_permission(self, request, view): # type: ignore
         return (
             request.user.is_authenticated
-            and request.user.role in [Role.ADMIN, Role.MANAGER, Role.ATTENDANT]
+            and request.user.role in [Role.ADMIN, Role.MANAGER]
         )
 
 
