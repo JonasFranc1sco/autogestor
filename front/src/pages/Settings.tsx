@@ -9,6 +9,7 @@ import {
   IconCreditCard,
   IconQrcode,
   IconDeviceDesktop,
+  IconFileInvoice,
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form";
@@ -16,6 +17,7 @@ import { AddressForm, emptyAddress, validateAddress, type AddressFormValues } fr
 import { PaymentMachinesSettings } from "@/components/settings/PaymentMachinesSettings";
 import { PixAccountsSettings } from "@/components/settings/PixAccountsSettings";
 import { DesktopAppSettings } from "@/components/settings/DesktopAppSettings";
+import { FiscalSettings } from "@/components/settings/FiscalSettings";
 import {
   getWorkshop,
   updateWorkshop,
@@ -26,7 +28,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { maskCnpj, maskPhone, isValidCnpj, isValidPhone, phoneToE164, toLocalPhoneDigits, unmask } from "@/lib/masks";
 import { extractApiErrorMessage } from "@/lib/errors";
 
-type SettingsTab = "workshop" | "machines" | "pix" | "app";
+type SettingsTab = "workshop" | "fiscal" | "machines" | "pix" | "app";
 
 export default function SettingsPage() {
   const { refreshProfile } = useAuth();
@@ -146,7 +148,7 @@ export default function SettingsPage() {
       <header className="mb-6">
         <h1 className="text-xl font-semibold">Configurações</h1>
         <p className="text-sm text-muted-foreground">
-          Dados da oficina, maquininhas de cartão, taxas de parcelamento, contas PIX e aplicativo desktop
+          Dados da oficina, emissão fiscal (NF-e / NFC-e / NFS-e), maquininhas de cartão, contas PIX e aplicativo desktop
         </p>
       </header>
 
@@ -167,6 +169,19 @@ export default function SettingsPage() {
           }`}
         >
           <IconBuilding size={16} /> Dados da oficina
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "fiscal"}
+          onClick={() => setActiveTab("fiscal")}
+          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+            activeTab === "fiscal"
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          }`}
+        >
+          <IconFileInvoice size={16} /> Fiscal
         </button>
         <button
           type="button"
@@ -209,6 +224,7 @@ export default function SettingsPage() {
         </button>
       </div>
 
+      {activeTab === "fiscal" && <FiscalSettings />}
       {activeTab === "machines" && <PaymentMachinesSettings />}
       {activeTab === "pix" && <PixAccountsSettings />}
       {activeTab === "app" && <DesktopAppSettings />}

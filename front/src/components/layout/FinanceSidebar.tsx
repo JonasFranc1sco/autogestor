@@ -8,6 +8,7 @@ import {
   IconChartBar,
   IconClipboardList,
   IconFileDollar,
+  IconFileInvoice,
   IconLogout,
   IconReceipt,
   IconReportMoney,
@@ -33,6 +34,7 @@ const financeItems = [
   { icon: IconCash, label: "Caixa", to: "/financeiro/caixa" },
   { icon: IconReceipt, label: "Contas a Pagar/Receber", to: "/financeiro/contas" },
   { icon: IconReportMoney, label: "Regime de Caixa", to: "/financeiro/fluxo-caixa" },
+  { icon: IconFileInvoice, label: "Notas Fiscais", to: "/financeiro/notas-fiscais" },
 ];
 
 const reportItems = [

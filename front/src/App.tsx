@@ -25,6 +25,7 @@ const FinanceDrePage = lazy(() => import("@/pages/finance/FinanceDre"));
 const FinanceCashPage = lazy(() => import("@/pages/finance/FinanceCash"));
 const FinanceEntriesPage = lazy(() => import("@/pages/finance/FinanceEntries"));
 const FinanceCashFlowPage = lazy(() => import("@/pages/finance/FinanceCashFlow"));
+const FinanceFiscalDocumentsPage = lazy(() => import("@/pages/finance/FinanceFiscalDocuments"));
 const ReportServiceOrdersPage = lazy(() => import("@/pages/finance/ReportServiceOrders"));
 const ReportBudgetsPage = lazy(() => import("@/pages/finance/ReportBudgets"));
 const ReportClientsVehiclesPage = lazy(() => import("@/pages/finance/ReportClientsVehicles"));
@@ -180,6 +181,7 @@ function App() {
               <Route path="caixa" element={<FinanceCashPage />} />
               <Route path="contas" element={<FinanceEntriesPage />} />
               <Route path="fluxo-caixa" element={<FinanceCashFlowPage />} />
+              <Route path="notas-fiscais" element={<FinanceFiscalDocumentsPage />} />
               <Route path="relatorios/os" element={<ReportServiceOrdersPage />} />
               <Route path="relatorios/orcamentos" element={<ReportBudgetsPage />} />
               <Route path="relatorios/clientes-veiculos" element={<ReportClientsVehiclesPage />} />

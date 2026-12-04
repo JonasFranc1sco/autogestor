@@ -16,6 +16,12 @@ export interface Product {
   stock_quantity: number;
   min_stock_quantity: number | null;
   location: string | null;
+  ncm?: string | null;
+  cest?: string | null;
+  cfop?: string;
+  csosn?: string;
+  origin?: string;
+  unit?: string;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -35,6 +41,12 @@ export interface ProductCreateData {
   stock_quantity: number;
   min_stock_quantity?: number | null;
   location?: string | null;
+  ncm?: string | null;
+  cest?: string | null;
+  cfop?: string;
+  csosn?: string;
+  origin?: string;
+  unit?: string;
 }
 
 export type ProductUpdateData = Omit<Partial<ProductCreateData>, "stock_quantity">;

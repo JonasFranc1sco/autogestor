@@ -20,6 +20,12 @@ interface FormValues {
   stock_quantity: string;
   min_stock_quantity: string;
   location: string;
+  ncm: string;
+  cest: string;
+  cfop: string;
+  csosn: string;
+  origin: string;
+  unit: string;
 }
 
 const emptyForm: FormValues = {
@@ -36,6 +42,12 @@ const emptyForm: FormValues = {
   stock_quantity: "0",
   min_stock_quantity: "5",
   location: "",
+  ncm: "",
+  cest: "",
+  cfop: "5102",
+  csosn: "102",
+  origin: "0",
+  unit: "UN",
 };
 
 interface ProductFormDialogProps {
@@ -67,6 +79,12 @@ export function ProductFormDialog({ open, onClose, editing, onSaved }: ProductFo
         stock_quantity: String(editing.stock_quantity),
         min_stock_quantity: editing.min_stock_quantity != null ? String(editing.min_stock_quantity) : "",
         location: editing.location ?? "",
+        ncm: editing.ncm ?? "",
+        cest: editing.cest ?? "",
+        cfop: editing.cfop ?? "5102",
+        csosn: editing.csosn ?? "102",
+        origin: editing.origin ?? "0",
+        unit: editing.unit ?? "UN",
       });
     } else {
       setForm(emptyForm);
@@ -105,6 +123,12 @@ export function ProductFormDialog({ open, onClose, editing, onSaved }: ProductFo
       sale_price: tryParseDecimal(form.sale_price) ?? "0.00",
       min_stock_quantity: form.min_stock_quantity ? Number(form.min_stock_quantity) : null,
       location: form.location.trim() || null,
+      ncm: form.ncm.replace(/\D/g, "").slice(0, 8) || null,
+      cest: form.cest.replace(/\D/g, "").slice(0, 7) || null,
+      cfop: form.cfop.replace(/\D/g, "").slice(0, 4) || "5102",
+      csosn: form.csosn.replace(/\D/g, "").slice(0, 4) || "102",
+      origin: form.origin.replace(/\D/g, "").slice(0, 1) || "0",
+      unit: form.unit.trim().toUpperCase().slice(0, 6) || "UN",
     };
 
     try {
@@ -246,6 +270,58 @@ export function ProductFormDialog({ open, onClose, editing, onSaved }: ProductFo
             placeholder="Descrição detalhada ou aplicação"
             error={fieldErrors.description}
           />
+        </div>
+
+        <div className="sm:col-span-2 rounded-xl border border-border/70 bg-muted/20 p-3.5">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Dados fiscais (NF-e / NFC-e)
+          </p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <FormField
+              label="NCM (8 dígitos)"
+              optional
+              value={form.ncm}
+              onChange={(e) => setForm({ ...form, ncm: e.target.value.replace(/\D/g, "").slice(0, 8) })}
+              placeholder="84212300"
+              error={fieldErrors.ncm}
+            />
+            <FormField
+              label="CFOP"
+              value={form.cfop}
+              onChange={(e) => setForm({ ...form, cfop: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+              placeholder="5102"
+              error={fieldErrors.cfop}
+            />
+            <FormField
+              label="CSOSN / CST"
+              value={form.csosn}
+              onChange={(e) => setForm({ ...form, csosn: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+              placeholder="102"
+              error={fieldErrors.csosn}
+            />
+            <FormField
+              label="Unidade"
+              value={form.unit}
+              onChange={(e) => setForm({ ...form, unit: e.target.value.toUpperCase().slice(0, 6) })}
+              placeholder="UN"
+              error={fieldErrors.unit}
+            />
+            <FormField
+              label="Origem"
+              value={form.origin}
+              onChange={(e) => setForm({ ...form, origin: e.target.value.replace(/\D/g, "").slice(0, 1) })}
+              placeholder="0"
+              error={fieldErrors.origin}
+            />
+            <FormField
+              label="CEST"
+              optional
+              value={form.cest}
+              onChange={(e) => setForm({ ...form, cest: e.target.value.replace(/\D/g, "").slice(0, 7) })}
+              placeholder="Opcional"
+              error={fieldErrors.cest}
+            />
+          </div>
         </div>
       </div>
     </Dialog>

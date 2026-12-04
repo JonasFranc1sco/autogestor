@@ -43,6 +43,8 @@ interface FormValues {
   movement_type: MovementType;
   quantity: string;
   reason: string;
+  invoice_number: string;
+  invoice_access_key: string;
 }
 
 const emptyForm: FormValues = {
@@ -50,6 +52,8 @@ const emptyForm: FormValues = {
   movement_type: "IN",
   quantity: "",
   reason: "",
+  invoice_number: "",
+  invoice_access_key: "",
 };
 
 export default function StockPage() {
@@ -175,6 +179,8 @@ export default function StockPage() {
         movement_type: form.movement_type,
         quantity: Number(form.quantity),
         reason: form.reason.trim(),
+        invoice_number: form.invoice_number.trim() || null,
+        invoice_access_key: form.invoice_access_key.replace(/\D/g, "").slice(0, 44) || null,
       });
       toast.success("Movimentação registrada com sucesso.");
       setDialogOpen(false);
@@ -280,7 +286,14 @@ export default function StockPage() {
                           {movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">{movement.stock_after}</td>
-                        <td className="px-4 py-3 text-muted-foreground max-md:hidden">{movement.reason}</td>
+                        <td className="px-4 py-3 text-muted-foreground max-md:hidden">
+                          <p>{movement.reason}</p>
+                          {movement.invoice_number && (
+                            <p className="text-xs font-mono text-muted-foreground">
+                              NF {movement.invoice_number}
+                            </p>
+                          )}
+                        </td>
                         <td className="px-4 py-3 text-muted-foreground whitespace-nowrap max-lg:hidden">
                           {formatDateTime(movement.created_at)}
                         </td>
@@ -351,6 +364,32 @@ export default function StockPage() {
             placeholder="Ex.: Compra NF 123, inventário, perda..."
             error={fieldErrors.reason}
           />
+
+          {form.movement_type === "IN" && (
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-border/70 bg-muted/20 p-3.5 sm:grid-cols-2">
+              <FormField
+                label="Nº da NF de entrada"
+                optional
+                value={form.invoice_number}
+                onChange={(e) => setForm({ ...form, invoice_number: e.target.value })}
+                placeholder="Ex.: 000123"
+                error={fieldErrors.invoice_number}
+              />
+              <FormField
+                label="Chave de acesso (44 dígitos)"
+                optional
+                value={form.invoice_access_key}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    invoice_access_key: e.target.value.replace(/\D/g, "").slice(0, 44),
+                  })
+                }
+                placeholder="Opcional"
+                error={fieldErrors.invoice_access_key}
+              />
+            </div>
+          )}
         </div>
       </Dialog>
 

@@ -17,6 +17,7 @@ import { FormField } from "@/components/ui/form";
 import { SearchableSelect, type SearchableOption } from "@/components/ui/searchable-select";
 import { ProductFormDialog } from "@/components/dialogs/product-form-dialog";
 import { PaymentDialog } from "@/components/dialogs/payment-dialog";
+import { FiscalDocumentsCard } from "@/components/fiscal/FiscalDocumentsCard";
 import {
   changeSaleStatus,
   deleteSale,
@@ -474,7 +475,15 @@ export default function SaleDetailPage() {
           )}
         </section>
 
-        {/* 4. FINANCEIRO UNIFICADO: PAGAMENTOS (ESQUERDA) + RESUMO (DIREITA) */}
+        {/* 4. NOTAS FISCAIS DA VENDA */}
+        <FiscalDocumentsCard
+          saleId={sale.id}
+          hasProducts={(sale.products ?? []).length > 0}
+          hasServices={false}
+          isCancelled={sale.status === "CANCELLED"}
+        />
+
+        {/* 5. FINANCEIRO UNIFICADO: PAGAMENTOS (ESQUERDA) + RESUMO (DIREITA) */}
         <section className="grid grid-cols-1 divide-y divide-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           <div className="p-5 sm:px-6 lg:col-span-7">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

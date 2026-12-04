@@ -16,6 +16,9 @@ export interface Service {
   cost_price?: string;
   margin_percentage?: string;
   sale_price: string;
+  lc116_code?: string;
+  municipal_service_code?: string | null;
+  iss_rate?: string;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -32,6 +35,9 @@ export interface ServiceCreateData {
   cost_price?: string;
   margin_percentage?: string;
   sale_price: string;
+  lc116_code?: string;
+  municipal_service_code?: string | null;
+  iss_rate?: string;
 }
 
 export type ServiceUpdateData = Partial<ServiceCreateData>;

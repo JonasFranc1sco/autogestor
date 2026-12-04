@@ -30,6 +30,9 @@ interface FormValues {
   commission_percentage: string;
   cost_price: string;
   sale_price: string;
+  lc116_code: string;
+  municipal_service_code: string;
+  iss_rate: string;
 }
 
 const emptyForm: FormValues = {
@@ -42,6 +45,9 @@ const emptyForm: FormValues = {
   commission_percentage: "",
   cost_price: "0",
   sale_price: "",
+  lc116_code: "14.01",
+  municipal_service_code: "",
+  iss_rate: "0",
 };
 
 export default function ServicesPage() {
@@ -137,6 +143,9 @@ export default function ServicesPage() {
       commission_percentage: service.commission_percentage ?? "",
       cost_price: service.cost_price ?? "0",
       sale_price: service.sale_price,
+      lc116_code: service.lc116_code ?? "14.01",
+      municipal_service_code: service.municipal_service_code ?? "",
+      iss_rate: service.iss_rate ?? "0",
     });
     setEmployeeLabel(service.employee?.name ?? "");
     setFieldErrors({});
@@ -160,6 +169,7 @@ export default function ServicesPage() {
     const parsedCommission = form.commission_percentage.trim()
       ? tryParseDecimal(form.commission_percentage)
       : null;
+    const parsedIssRate = tryParseDecimal(form.iss_rate);
     const payload = {
       name: form.name.trim(),
       category: form.category.trim() || null,
@@ -170,6 +180,9 @@ export default function ServicesPage() {
       commission_percentage: parsedCommission,
       ...(parsedCost !== null ? { cost_price: parsedCost } : {}),
       sale_price: tryParseDecimal(form.sale_price) ?? "0.00",
+      lc116_code: form.lc116_code.trim() || "14.01",
+      municipal_service_code: form.municipal_service_code.trim() || null,
+      ...(parsedIssRate !== null ? { iss_rate: parsedIssRate } : {}),
     };
 
     try {
@@ -379,6 +392,38 @@ export default function ServicesPage() {
                   inputMode="decimal"
                 />
               )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-border/70 bg-muted/20 p-3.5">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Dados fiscais (NFS-e)
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <FormField
+                label="Código LC 116"
+                value={form.lc116_code}
+                onChange={(e) => setForm({ ...form, lc116_code: e.target.value })}
+                placeholder="14.01"
+                error={fieldErrors.lc116_code}
+              />
+              <FormField
+                label="Cód. Municipal"
+                optional
+                value={form.municipal_service_code}
+                onChange={(e) => setForm({ ...form, municipal_service_code: e.target.value })}
+                placeholder="Opcional"
+                error={fieldErrors.municipal_service_code}
+              />
+              <FormField
+                label="Alíquota ISS (%)"
+                optional
+                inputMode="decimal"
+                value={form.iss_rate}
+                onChange={(e) => setForm({ ...form, iss_rate: e.target.value })}
+                placeholder="0,00"
+                error={fieldErrors.iss_rate}
+              />
             </div>
           </div>
 

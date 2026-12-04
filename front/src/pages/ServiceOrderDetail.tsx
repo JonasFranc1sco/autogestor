@@ -20,6 +20,7 @@ import { FormField, FormTextarea } from "@/components/ui/form";
 import { SearchableSelect, type SearchableOption } from "@/components/ui/searchable-select";
 import { ProductFormDialog } from "@/components/dialogs/product-form-dialog";
 import { PaymentDialog } from "@/components/dialogs/payment-dialog";
+import { FiscalDocumentsCard } from "@/components/fiscal/FiscalDocumentsCard";
 import {
   getServiceOrder,
   updateServiceOrder,
@@ -886,7 +887,15 @@ export default function ServiceOrderDetailPage() {
           </div>
         </section>
 
-        {/* 5. FINANCEIRO UNIFICADO NO FINAL: PAGAMENTOS (ESQUERDA) + RESUMO (DIREITA) */}
+        {/* 5. NOTAS FISCAIS DA OS */}
+        <FiscalDocumentsCard
+          serviceOrderId={order.id}
+          hasProducts={(order.products ?? []).length > 0}
+          hasServices={(order.services ?? []).length > 0}
+          isCancelled={order.status === "CANCELLED"}
+        />
+
+        {/* 6. FINANCEIRO UNIFICADO NO FINAL: PAGAMENTOS (ESQUERDA) + RESUMO (DIREITA) */}
         <section className="grid grid-cols-1 divide-y divide-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           <div className="p-5 sm:px-6 lg:col-span-7">
             <div className="mb-4 flex items-center justify-between">

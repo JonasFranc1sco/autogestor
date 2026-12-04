@@ -16,6 +16,8 @@ export interface StockMovement {
   movement_type: MovementType;
   quantity: number;
   reason: string;
+  invoice_number?: string | null;
+  invoice_access_key?: string | null;
   service_order: string | null;
   created_by: string | null;
   created_by_name: string | null;
@@ -28,6 +30,8 @@ export interface StockMovementCreateData {
   movement_type: MovementType;
   quantity: number;
   reason: string;
+  invoice_number?: string | null;
+  invoice_access_key?: string | null;
 }
 
 export async function getStockMovements(filters?: {
