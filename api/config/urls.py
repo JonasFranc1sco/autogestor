@@ -33,6 +33,8 @@ urlpatterns = [
     path("api/", include("scheduling.urls")),
     path("api/", include("payments.urls")),
     path("api/", include("sales.urls")),
+    path("api/", include("budgets.urls")),
+    path("api/", include("finance.urls")),
     re_path(
         r"^media/workshops/logos/(?P<path>.*)$",
         serve,

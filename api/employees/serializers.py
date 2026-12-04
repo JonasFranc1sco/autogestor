@@ -7,7 +7,12 @@ from core.validators import is_valid_cpf, normalize_digits
 class EmployeeSerializer(NestedAddressModelSerializer):
     class Meta:
         model = Employee
-        fields = ['id', 'name', 'phone', 'email', 'address', 'document_cpf', 'document_rg', 'created_at', 'updated_at']
+        fields = [
+            'id', 'name', 'phone', 'email', 'address',
+            'document_cpf', 'document_rg',
+            'commission_percentage', 'base_salary',
+            'created_at', 'updated_at',
+        ]
         read_only_fields = ['created_at', 'updated_at']
 
     def _validate_unique(self, value, field, label):

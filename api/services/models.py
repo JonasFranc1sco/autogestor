@@ -1,5 +1,5 @@
-from decimal import Decimal 
-from django.core.validators import MinValueValidator
+from decimal import Decimal
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from core.models import BaseModel, Workshop
@@ -14,8 +14,27 @@ class Service(BaseModel):
         verbose_name='Oficina',
     )
     name = models.CharField(max_length=255)
+    category = models.CharField(max_length=80, blank=True, null=True, verbose_name="Categoria")
     description = models.TextField(blank=True, null=True)
     employee = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='services')
+
+    is_outsourced = models.BooleanField(default=False, verbose_name="Serviço terceirizado")
+    outsourced_cost = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+        verbose_name="Custo terceirizado",
+    )
+    commission_percentage = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        blank=True,
+        null=True,
+        validators=[MinValueValidator(Decimal("0.00")), MaxValueValidator(Decimal("100.00"))],
+        verbose_name="Comissão (%)",
+        help_text="Se vazio, usa a comissão padrão do técnico responsável",
+    )
 
     cost_price = models.DecimalField(max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(Decimal("0.00"))], help_text="Preço de custo pago ao funcionário")
     margin_percentage = models.DecimalField(max_digits=5, decimal_places=2, validators=[MinValueValidator(Decimal("0.00"))], default=0, help_text="Margem desejada em %")

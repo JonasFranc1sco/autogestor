@@ -1,3 +1,5 @@
+from decimal import Decimal
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from core.models import BaseModel, Address, Workshop
@@ -24,6 +26,20 @@ class Employee(BaseModel):
 
     document_cpf = models.CharField(max_length=18, null=True, blank=True, verbose_name='CPF')
     document_rg = models.CharField(max_length=18, null=True, blank=True, verbose_name='RG')
+    commission_percentage = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00")), MaxValueValidator(Decimal("100.00"))],
+        verbose_name='Comissão padrão (%)',
+    )
+    base_salary = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+        verbose_name='Salário base (R$)',
+    )
 
     class Meta(BaseModel.Meta):
         verbose_name = 'Funcionário'
