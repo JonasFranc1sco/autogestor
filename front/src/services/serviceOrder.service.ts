@@ -178,23 +178,29 @@ export interface ServiceOrderListParams {
   page_size?: number;
   search?: string;
   status?: string;
-  vehicle_brand?:string;
-  vehicle_model?:string;
-  mechanic?:string;
+  vehicle_brand?: string;
+  vehicle_model?: string;
+  mechanic?: string;
+  date_from?: string;
+  date_to?: string;
 }
 
 export async function getServiceOrdersPaginated(
   params?: ServiceOrderListParams,
 ): Promise<Paginated<ServiceOrder>> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const response = await api.get<Paginated<ServiceOrder>>("/api/service-orders/", {
     params: {
       page: params?.page ?? 1,
       page_size: params?.page_size ?? DEFAULT_PAGE_SIZE,
       ...(params?.search ? { search: params.search } : {}),
       ...(params?.status ? { status: params.status } : {}),
-      ...(params?.vehicle_brand ? {vehicle_brand: params.vehicle_brand} : {}),
-      ...(params?.vehicle_model ? {vehicle_model: params.vehicle_model} : {}),
-      ...(params?.mechanic ? {mechanic: params.mechanic} : {}),
+      ...(params?.vehicle_brand ? { vehicle_brand: params.vehicle_brand } : {}),
+      ...(params?.vehicle_model ? { vehicle_model: params.vehicle_model } : {}),
+      ...(params?.mechanic ? { mechanic: params.mechanic } : {}),
+      ...(params?.date_from ? { date_from: params.date_from } : {}),
+      ...(params?.date_to ? { date_to: params.date_to } : {}),
+      ...(params?.date_from || params?.date_to ? { tz } : {}),
     },
   });
   return response.data;

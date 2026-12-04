@@ -122,6 +122,60 @@ class ProductApiTests(APITestCase):
         response = self.client.get(PRODUCTS_URL)
         self.assertEqual(response.data["count"], 0)
 
+    def test_search_product_by_id_prefix(self):
+        res1 = self.client.post(PRODUCTS_URL, self.payload(name="Filtro A", barcode="7890001", reference_code="REF-1"), format="json")
+        self.client.post(PRODUCTS_URL, self.payload(name="Filtro B", barcode="7890002", reference_code="REF-2"), format="json")
+        short_id = res1.data["id"][:8]
+
+        response = self.client.get(PRODUCTS_URL, {"search": short_id})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], res1.data["id"])
+
+    def test_only_admin_and_manager_can_delete_product(self):
+        response = self.client.post(PRODUCTS_URL, self.payload(), format="json")
+        product_id = response.data["id"]
+
+        attendant = User.objects.create_user(
+            email="atendente.prod@oficina.com",
+            password="senhaForte123",
+            full_name="Atendente",
+            role=Role.ATTENDANT,
+            workshop=self.workshop,
+        )
+        for user in (attendant, self.mechanic):
+            self.client.force_authenticate(user)
+            del_resp = self.client.delete(f"{PRODUCTS_URL}{product_id}/")
+            self.assertEqual(del_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+        manager = User.objects.create_user(
+            email="gerente.prod@oficina.com",
+            password="senhaForte123",
+            full_name="Gerente",
+            role=Role.MANAGER,
+            workshop=self.workshop,
+        )
+        self.client.force_authenticate(manager)
+        del_resp = self.client.delete(f"{PRODUCTS_URL}{product_id}/")
+        self.assertEqual(del_resp.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_low_stock_filter_returns_only_products_at_or_below_minimum(self):
+        low = self.client.post(
+            PRODUCTS_URL,
+            self.payload(name="Produto Baixo", barcode="7891111", reference_code="LOW-1", stock_quantity=3, min_stock_quantity=5),
+            format="json",
+        )
+        self.client.post(
+            PRODUCTS_URL,
+            self.payload(name="Produto Normal", barcode="7892222", reference_code="OK-1", stock_quantity=20, min_stock_quantity=5),
+            format="json",
+        )
+
+        response = self.client.get(PRODUCTS_URL, {"low_stock": "true"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], low.data["id"])
+
 
 class StockMovementApiTests(APITestCase):
     def setUp(self):

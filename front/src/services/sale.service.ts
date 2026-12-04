@@ -89,11 +89,14 @@ export interface SaleListParams {
   search?: string;
   status?: string;
   seller?: string;
+  date_from?: string;
+  date_to?: string;
 }
 
 export async function getSalesPaginated(
   params?: SaleListParams,
 ): Promise<Paginated<Sale>> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const response = await api.get<Paginated<Sale>>("/api/sales/", {
     params: {
       page: params?.page ?? 1,
@@ -101,6 +104,9 @@ export async function getSalesPaginated(
       ...(params?.search ? { search: params.search } : {}),
       ...(params?.status ? { status: params.status } : {}),
       ...(params?.seller ? { seller: params.seller } : {}),
+      ...(params?.date_from ? { date_from: params.date_from } : {}),
+      ...(params?.date_to ? { date_to: params.date_to } : {}),
+      ...(params?.date_from || params?.date_to ? { tz } : {}),
     },
   });
   return response.data;

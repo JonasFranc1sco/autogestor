@@ -1,5 +1,7 @@
 import os
+from datetime import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.db import transaction
 from django.http import FileResponse
 from django.utils import timezone
@@ -67,6 +69,34 @@ class ServiceOrderViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
                 queryset = queryset.filter(services__mechanic_id=mechanic).distinct()
             except (DjangoValidationError, ValueError):
                 return queryset.none()
+
+        raw_tz = (params.get("tz") or "").strip()
+        user_tz = timezone.get_current_timezone()
+        if raw_tz:
+            try:
+                user_tz = ZoneInfo(raw_tz)
+            except (ZoneInfoNotFoundError, KeyError, ValueError):
+                pass
+
+        date_from = (params.get("date_from") or "").strip()
+        if date_from:
+            try:
+                d_from = datetime.strptime(date_from, "%Y-%m-%d").date()
+            except ValueError:
+                raise ValidationError({"date_from": "Data inválida. Use YYYY-MM-DD."})
+            queryset = queryset.filter(
+                created_at__gte=datetime.combine(d_from, datetime.min.time(), tzinfo=user_tz)
+            )
+
+        date_to = (params.get("date_to") or "").strip()
+        if date_to:
+            try:
+                d_to = datetime.strptime(date_to, "%Y-%m-%d").date()
+            except ValueError:
+                raise ValidationError({"date_to": "Data inválida. Use YYYY-MM-DD."})
+            queryset = queryset.filter(
+                created_at__lte=datetime.combine(d_to, datetime.max.time(), tzinfo=user_tz)
+            )
         
         return queryset
             
@@ -356,6 +386,11 @@ class ServiceOrderViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
 
     @action(detail=True, methods=["delete"], url_path="attachments/(?P<attachment_id>[^/.]+)")
     def delete_attachment(self, request, pk=None, attachment_id=None):
+        if request.user.role not in (Role.ADMIN, Role.MANAGER):
+            raise PermissionDenied(
+                "Apenas administradores e gerentes podem remover anexos."
+            )
+
         service_order = self.get_object()
         try:
             attachment = service_order.attachments.get(pk=attachment_id)
@@ -363,14 +398,6 @@ class ServiceOrderViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
             return Response(
                 {"detail": "Anexo não encontrado."},
                 status=status.HTTP_404_NOT_FOUND,
-            )
-
-        if (
-            request.user.role == Role.MECHANIC
-            and attachment.uploaded_by_id != request.user.id
-        ):
-            raise PermissionDenied(
-                "Mecânicos só podem remover anexos enviados por eles mesmos."
             )
 
         attachment.file.delete(save=False)

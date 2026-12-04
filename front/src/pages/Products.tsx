@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { IconLoader2, IconPencil, IconTrash } from "@tabler/icons-react";
+import { IconCopy, IconLoader2, IconPencil, IconTrash } from "@tabler/icons-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { Dialog } from "@/components/layout/Dialog";
 import { ProductFormDialog } from "@/components/dialogs/product-form-dialog";
@@ -21,6 +21,7 @@ export default function ProductsPage() {
   const location = useLocation();
   const { user } = useAuth();
   const canManageProducts = user?.role !== "MECHANIC";
+  const canDeleteProducts = user?.role === "ADMIN" || user?.role === "MANAGER";
   const [products, setProducts] = useState<Product[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -87,6 +88,14 @@ export default function ProductsPage() {
     setDialogOpen(true);
   }
 
+  function copyProductId(id: string) {
+    const shortId = id.slice(0, 8);
+    void navigator.clipboard?.writeText(shortId).then(
+      () => toast.success(`ID ${shortId} copiado.`),
+      () => toast.info(`ID do produto: ${shortId}`),
+    );
+  }
+
   async function handleDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -102,25 +111,15 @@ export default function ProductsPage() {
     }
   }
 
-  const lowStockCount = products.filter(
-    (product) => product.min_stock_quantity != null && product.stock_quantity <= product.min_stock_quantity,
-  ).length;
-
   return (
     <PageLayout
       title="Produtos"
-      searchPlaceholder="Buscar por nome, código de barras ou referência..."
+      searchPlaceholder="Buscar por ID, nome, código de barras ou referência..."
       searchValue={search}
       onSearchChange={setSearch}
       onAdd={canManageProducts ? openCreate : undefined}
       addLabel="Novo Produto"
     >
-      {lowStockCount > 0 && (
-        <p className="mb-4 rounded-lg bg-status-waiting/10 px-4 py-2 text-sm text-status-waiting">
-          {lowStockCount} produto(s) com estoque no mínimo ou abaixo do mínimo.
-        </p>
-      )}
-
       <div className="rounded-2xl border border-border bg-surface">
         {loading ? (
           <div className="flex items-center justify-center gap-2 p-10 text-muted-foreground">
@@ -136,6 +135,7 @@ export default function ProductsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                    <th className="px-4 py-3 max-sm:hidden">ID</th>
                     <th className="px-4 py-3">Produto</th>
                     <th className="px-4 py-3 max-sm:hidden">Referência</th>
                     <th className="px-4 py-3">Preço</th>
@@ -147,12 +147,25 @@ export default function ProductsPage() {
                   {products.map((product) => {
                     const lowStock =
                       product.min_stock_quantity != null && product.stock_quantity <= product.min_stock_quantity;
+                    const shortId = product.id.slice(0, 8);
                     return (
                       <tr key={product.id} className="border-b border-border/50 last:border-0 hover:bg-foreground/[0.02]">
+                        <td className="px-4 py-3 whitespace-nowrap max-sm:hidden">
+                          <button
+                            type="button"
+                            onClick={() => copyProductId(product.id)}
+                            title={`Copiar ID (${product.id})`}
+                            className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                          >
+                            {shortId}
+                            <IconCopy size={12} />
+                          </button>
+                        </td>
                         <td className="px-4 py-3">
                           <p className="font-medium">{product.name}</p>
                           <p className="text-xs text-muted-foreground sm:hidden">
-                            {product.reference_code ?? "Sem referência"}
+                            <span className="font-mono">ID: {shortId}</span>
+                            {product.reference_code ? ` · ${product.reference_code}` : ""}
                           </p>
                         </td>
                         <td className="px-4 py-3 text-muted-foreground max-sm:hidden">
@@ -180,15 +193,17 @@ export default function ProductsPage() {
                               >
                                 <IconPencil size={16} />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteTarget(product)}
-                                aria-label={`Remover ${product.name}`}
-                                title="Remover"
-                                className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                              >
-                                <IconTrash size={16} />
-                              </button>
+                              {canDeleteProducts && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(product)}
+                                  aria-label={`Remover ${product.name}`}
+                                  title="Remover"
+                                  className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                >
+                                  <IconTrash size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         )}

@@ -74,6 +74,8 @@ export default function ServiceOrdersPage() {
   const [debouncedModelFilter, setDebouncedModelFilter] = useState("");
   const [mechanicFilter, setMechanicFilter] = useState("");
   const [mechanicFilterLabel, setMechanicFilterLabel] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -98,17 +100,32 @@ export default function ServiceOrdersPage() {
 
   const requestIdRef = useRef(0);
 
-  const load = useCallback(async (targetPage: number, filters?: {query?: string; status?: string; brand?:string; model?:string; mechanic?:string;},) => {
-    const requestId = ++requestIdRef.current;
-    setLoading(true);
-    try {
-      const data = await getServiceOrdersPaginated({
-        page: targetPage, search: filters?.query,
-        status: filters?.status,
-        vehicle_brand: filters?.brand,
-        vehicle_model: filters?.model,
-        mechanic: filters?.mechanic,
-      });
+  const load = useCallback(
+    async (
+      targetPage: number,
+      filters?: {
+        query?: string;
+        status?: string;
+        brand?: string;
+        model?: string;
+        mechanic?: string;
+        date_from?: string;
+        date_to?: string;
+      },
+    ) => {
+      const requestId = ++requestIdRef.current;
+      setLoading(true);
+      try {
+        const data = await getServiceOrdersPaginated({
+          page: targetPage,
+          search: filters?.query,
+          status: filters?.status,
+          vehicle_brand: filters?.brand,
+          vehicle_model: filters?.model,
+          mechanic: filters?.mechanic,
+          date_from: filters?.date_from,
+          date_to: filters?.date_to,
+        });
       if (requestId !== requestIdRef.current) return;
       setOrders(data.results);
       setTotalCount(data.count);
@@ -156,13 +173,15 @@ export default function ServiceOrdersPage() {
 
   useEffect(() => {
     void load(page, {
-      query: debouncedSearch, 
+      query: debouncedSearch,
       status: statusFilter,
       brand: debouncedBrandFilter,
       model: debouncedModelFilter,
       mechanic: mechanicFilter,
+      date_from: dateFrom,
+      date_to: dateTo,
     });
-  }, [page, debouncedSearch, statusFilter, debouncedBrandFilter, debouncedModelFilter, mechanicFilter, load]);
+  }, [page, debouncedSearch, statusFilter, debouncedBrandFilter, debouncedModelFilter, mechanicFilter, dateFrom, dateTo, load]);
 
   useEffect(() => {
     if ((location.state as { openCreate?: boolean } | null)?.openCreate) {
@@ -351,7 +370,7 @@ export default function ServiceOrdersPage() {
     return list.map((product) => ({
       id: product.id,
       primary: product.name,
-      secondary: `Estoque: ${product.stock_quantity} un.`,
+      secondary: `ID: ${product.id.slice(0, 8)} • Estoque: ${product.stock_quantity} un.`,
     }));
   }, []);
 
@@ -424,11 +443,13 @@ export default function ServiceOrdersPage() {
       toast.success(`OS #${created.number} criada com sucesso.`);
       setDialogOpen(false);
       await load(page, {
-        query: debouncedSearch, 
+        query: debouncedSearch,
         status: statusFilter,
         brand: debouncedBrandFilter,
         model: debouncedModelFilter,
         mechanic: mechanicFilter,
+        date_from: dateFrom,
+        date_to: dateTo,
       });
     } catch (error) {
       setFieldErrors(extractFieldErrors(error));
@@ -447,51 +468,101 @@ export default function ServiceOrdersPage() {
       onAdd={canCreateOrder ? openCreate : undefined}
       addLabel="Nova OS"
     >
-      <div className="mb-4 grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <FormSelect
-          label="Filtrar por status"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">Todos os status</option>
-          {(Object.keys(STATUS_LABELS) as ServiceOrderStatus[]).map((status) => (
-            <option key={status} value={status}>
-              {STATUS_LABELS[status]}
-            </option>
-          ))}
-        </FormSelect>
+      <div className="mb-4 space-y-3">
+        <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <FormSelect
+            label="Filtrar por status"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Todos os status</option>
+            {(Object.keys(STATUS_LABELS) as ServiceOrderStatus[]).map((status) => (
+              <option key={status} value={status}>
+                {STATUS_LABELS[status]}
+              </option>
+            ))}
+          </FormSelect>
 
-        <FormField
-          label="Marca do veículo"
-          value={brandFilter}
-          onChange={(e) => setBrandFilter(e.target.value)}
-          placeholder="Ex.: Volkswagen, Fiat..."
-          className="h-10 [&_input]:h-full"
-        />
+          <FormField
+            label="Data inicial"
+            type="date"
+            value={dateFrom}
+            max={dateTo || undefined}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setPage(1);
+            }}
+            className="h-10 [&_input]:h-full"
+          />
 
-        <FormField
-          label="Modelo do veículo"
-          value={modelFilter}
-          onChange={(e) => setModelFilter(e.target.value)}
-          placeholder="Ex.: Gol, Argo..."
-          className="h-10 [&_input]:h-full"
-        />
+          <FormField
+            label="Data final"
+            type="date"
+            value={dateTo}
+            min={dateFrom || undefined}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setPage(1);
+            }}
+            className="h-10 [&_input]:h-full"
+          />
 
-        <SearchableSelect
-          label="Mecânico"
-          value={mechanicFilter || null}
-          initialLabel={mechanicFilterLabel || null}
-          onChange={(id, option) => {
-            setMechanicFilter(id ?? "");
-            setMechanicFilterLabel(option?.primary ?? "");
-            setPage(1);
-          }}
-          searchOptions={searchMechanics}
-          placeholder="Todos os mecânicos"
-        />
+          <FormField
+            label="Marca do veículo"
+            value={brandFilter}
+            onChange={(e) => setBrandFilter(e.target.value)}
+            placeholder="Ex.: Volkswagen, Fiat..."
+            className="h-10 [&_input]:h-full"
+          />
+
+          <FormField
+            label="Modelo do veículo"
+            value={modelFilter}
+            onChange={(e) => setModelFilter(e.target.value)}
+            placeholder="Ex.: Gol, Argo..."
+            className="h-10 [&_input]:h-full"
+          />
+
+          <SearchableSelect
+            label="Mecânico"
+            value={mechanicFilter || null}
+            initialLabel={mechanicFilterLabel || null}
+            onChange={(id, option) => {
+              setMechanicFilter(id ?? "");
+              setMechanicFilterLabel(option?.primary ?? "");
+              setPage(1);
+            }}
+            searchOptions={searchMechanics}
+            placeholder="Todos os mecânicos"
+          />
+        </div>
+
+        {(statusFilter || brandFilter || modelFilter || mechanicFilter || dateFrom || dateTo) && (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setStatusFilter("");
+                setBrandFilter("");
+                setDebouncedBrandFilter("");
+                setModelFilter("");
+                setDebouncedModelFilter("");
+                setMechanicFilter("");
+                setMechanicFilterLabel("");
+                setDateFrom("");
+                setDateTo("");
+                setPage(1);
+              }}
+            >
+              Limpar filtros
+            </Button>
+          </div>
+        )}
       </div>
 
       <div className="rounded-2xl border border-border bg-surface">
@@ -501,7 +572,7 @@ export default function ServiceOrdersPage() {
           </div>
         ) : orders.length === 0 ? (
           <p className="p-10 text-center text-sm text-muted-foreground">
-            {search || statusFilter || brandFilter || modelFilter || mechanicFilter
+            {search || statusFilter || brandFilter || modelFilter || mechanicFilter || dateFrom || dateTo
               ? "Nenhuma ordem de serviço encontrada para os filtros."
               : "Nenhuma ordem de serviço registrada ainda."}
           </p>
@@ -778,7 +849,7 @@ export default function ServiceOrdersPage() {
                         initialLabel={row.label ?? null}
                         onChange={(id, option) => handleProductSelect(row.key, id ?? "", option?.primary)}
                         searchOptions={searchProducts}
-                        placeholder="Digite o nome ou código do produto..."
+                        placeholder="Digite o ID, nome ou código do produto..."
                         createLabel="Novo produto"
                         onCreate={() => {
                           setProductDialogRowKey(row.key);

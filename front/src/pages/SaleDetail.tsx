@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   IconArrowLeft,
   IconCash,
-  IconCheck,
   IconDeviceFloppy,
   IconLoader2,
   IconPencil,
   IconPlus,
   IconTrash,
-  IconX,
 } from "@tabler/icons-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -30,7 +28,7 @@ import {
   updateSale,
   type Sale,
 } from "@/services/sale.service";
-import { PAYMENT_METHOD_LABELS } from "@/services/payment.service";
+import { PAYMENT_METHOD_LABELS, type Payment } from "@/services/payment.service";
 import { getUsers } from "@/services/user.service";
 import { getProducts, type Product } from "@/services/product.service";
 import { formatCurrency, formatDateTime, parseDecimalValue } from "@/lib/format";
@@ -62,10 +60,12 @@ export default function SaleDetailPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [refundTarget, setRefundTarget] = useState<Payment | null>(null);
+  const [refunding, setRefunding] = useState(false);
 
   const [sellerId, setSellerId] = useState("");
   const [sellerLabel, setSellerLabel] = useState("");
-  const [saleDiscount, setSaleDiscount] = useState("0");
+  const [saleDiscount, setSaleDiscount] = useState("");
   const [productRows, setProductRows] = useState<ProductItemRow[]>([]);
 
   const [productDialogOpen, setProductDialogOpen] = useState(false);
@@ -80,7 +80,8 @@ export default function SaleDetailPage() {
       setSale(data);
       setSellerId(data.seller?.id ?? "");
       setSellerLabel(data.seller?.full_name ?? "");
-      setSaleDiscount(String(data.discount ?? "0"));
+      const parsedDisc = parseDecimalValue(String(data.discount ?? "0"));
+      setSaleDiscount(parsedDisc > 0 ? parsedDisc.toFixed(2).replace(".", ",") : "");
       setProductRows(
         (data.products ?? []).map((item) => ({
           key: ++rowKey,
@@ -118,7 +119,7 @@ export default function SaleDetailPage() {
     return list.map((p) => ({
       id: p.id,
       primary: p.name,
-      secondary: `${formatCurrency(p.sale_price)} • Estoque: ${p.stock_quantity}`,
+      secondary: `ID: ${p.id.slice(0, 8)} • ${formatCurrency(p.sale_price)} • Estoque: ${p.stock_quantity}`,
     }));
   }, []);
 
@@ -245,136 +246,101 @@ export default function SaleDetailPage() {
     }
   }
 
-  async function handleRefund(paymentId: string) {
-    if (!sale) return;
+  async function handleConfirmRefund() {
+    if (!sale || !refundTarget) return;
+    setRefunding(true);
     try {
-      await refundSalePayment(sale.id, paymentId);
+      await refundSalePayment(sale.id, refundTarget.id);
       toast.success("Pagamento estornado.");
+      setRefundTarget(null);
       await load();
     } catch (error) {
       toast.error(extractApiErrorMessage(error, "Não foi possível estornar o pagamento."));
+    } finally {
+      setRefunding(false);
     }
   }
 
   if (loading || !sale) {
     return (
-      <div className="flex h-64 items-center justify-center text-muted-foreground">
-        <IconLoader2 size={24} className="mr-2 animate-spin" />
-        Carregando venda...
-      </div>
+      <main className="flex-1 p-6">
+        <div className="flex items-center gap-2 text-muted-foreground">
+          <IconLoader2 size={18} className="animate-spin" /> Carregando venda...
+        </div>
+      </main>
     );
   }
 
   const isClosed = sale.status === "DONE" || sale.status === "CANCELLED";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-10">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/vendas"
-            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            aria-label="Voltar para vendas"
-          >
-            <IconArrowLeft size={20} />
-          </Link>
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold">Venda #{sale.number}</h1>
-              <span
-                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${saleStatusClasses[sale.status]}`}
-              >
-                {SALE_STATUS_LABELS[sale.status]}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Aberta em {formatDateTime(sale.opened_at ?? sale.created_at)}
-              {sale.closed_at ? ` • Encerrada em ${formatDateTime(sale.closed_at)}` : ""}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {!isClosed && !editing && (
-            <>
-              <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
-                <IconPencil size={16} className="mr-1.5" />
-                Editar
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => void handleStatusChange("DONE")}
-                disabled={saving}
-              >
-                <IconCheck size={16} className="mr-1.5" />
-                Concluir venda
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-destructive hover:bg-destructive/10"
-                onClick={() => setCancelOpen(true)}
-                disabled={saving}
-              >
-                <IconX size={16} className="mr-1.5" />
-                Cancelar
-              </Button>
-            </>
-          )}
-
-          {editing && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setEditing(false);
-                  void load();
-                }}
-              >
-                Cancelar edição
-              </Button>
-              <Button type="button" size="sm" onClick={() => void handleSave()} disabled={saving}>
-                <IconDeviceFloppy size={16} className="mr-1.5" />
-                {saving ? "Salvando..." : "Salvar"}
-              </Button>
-            </>
-          )}
-
-          {isAdminOrManager && !editing && (sale.payments ?? []).length === 0 && (
-            <Button
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+      <div className="mx-auto max-w-5xl rounded-2xl border border-border bg-surface shadow-sm">
+        {/* 1. CABEÇALHO DA FICHA DA VENDA */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:p-5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
               type="button"
-              variant="outline"
-              size="sm"
-              className="text-destructive hover:bg-destructive/10"
-              onClick={() => setDeleteOpen(true)}
+              onClick={() => navigate("/vendas")}
+              aria-label="Voltar para vendas"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <IconTrash size={16} className="mr-1.5" />
-              Excluir
-            </Button>
-          )}
-        </div>
-      </div>
+              <IconArrowLeft size={18} />
+            </button>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-semibold sm:text-xl">Venda #{sale.number}</h1>
+                <span
+                  className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${saleStatusClasses[sale.status]}`}
+                >
+                  {SALE_STATUS_LABELS[sale.status]}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Aberta em {formatDateTime(sale.opened_at ?? sale.created_at)}
+                {sale.closed_at ? ` · Encerrada em ${formatDateTime(sale.closed_at)}` : ""}
+              </p>
+            </div>
+          </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface divide-y divide-border">
-        {/* 1. CLIENTE E VENDEDOR */}
-        <section className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 sm:px-6">
-          <div>
-            <p className="text-xs font-medium uppercase text-muted-foreground">Cliente</p>
-            <p className="mt-1 font-semibold">{sale.client.name}</p>
-            {sale.client.document && (
-              <p className="text-xs text-muted-foreground">{maskCpfCnpj(sale.client.document)}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {!editing && !isClosed && (
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <IconPencil size={16} /> Editar
+              </Button>
             )}
+
+            {isAdminOrManager && !editing && (sale.payments ?? []).length === 0 && (
+              <Button
+                variant="outline"
+                className="text-destructive hover:bg-destructive/10"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <IconTrash size={16} /> Excluir
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* 2. IDENTIFICAÇÃO: CLIENTE E VENDEDOR */}
+        <section className="grid grid-cols-1 divide-y divide-border border-b border-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <div className="p-5 sm:px-6">
+            <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Cliente
+            </h2>
+            <p className="font-medium">{sale.client.name}</p>
+            <p className="text-sm text-muted-foreground">
+              {sale.client.document ? maskCpfCnpj(sale.client.document) : "Sem documento"}
+            </p>
             {sale.client.phone && (
-              <p className="text-xs text-muted-foreground">{sale.client.phone}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{sale.client.phone}</p>
             )}
           </div>
 
-          <div>
-            <p className="text-xs font-medium uppercase text-muted-foreground">Vendedor</p>
+          <div className="p-5 sm:px-6">
+            <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Vendedor
+            </h2>
             {editing ? (
               <div className="mt-1">
                 <SearchableSelect
@@ -391,19 +357,23 @@ export default function SaleDetailPage() {
                 />
               </div>
             ) : (
-              <p className="mt-1 font-semibold">{sale.seller?.full_name ?? "—"}</p>
+              <>
+                <p className="font-medium">{sale.seller?.full_name ?? "Não informado"}</p>
+                {sale.seller?.email && (
+                  <p className="text-sm text-muted-foreground">{sale.seller.email}</p>
+                )}
+              </>
             )}
           </div>
         </section>
 
-        {/* 2. PRODUTOS */}
-        <section className="p-5 sm:px-6">
-          <div className="mb-4 flex items-center justify-between">
+        {/* 3. PRODUTOS */}
+        <section className="border-b border-border p-5 sm:px-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="font-semibold">Produtos</h2>
             {editing && (
               <Button type="button" variant="outline" size="sm" onClick={addProductRow}>
-                <IconPlus size={15} className="mr-1" />
-                Adicionar produto
+                <IconPlus size={14} /> Adicionar
               </Button>
             )}
           </div>
@@ -413,16 +383,16 @@ export default function SaleDetailPage() {
               {productRows.map((row) => (
                 <div
                   key={row.key}
-                  className="grid grid-cols-1 gap-3 rounded-xl border border-border/70 bg-muted/20 p-3 sm:grid-cols-12"
+                  className="grid grid-cols-1 gap-3 rounded-lg border border-border/50 p-3 sm:grid-cols-2 lg:grid-cols-12"
                 >
-                  <div className="sm:col-span-5">
+                  <div className="sm:col-span-2 lg:col-span-5">
                     <SearchableSelect
                       label="Produto"
                       value={row.product_id || null}
                       initialLabel={row.label}
                       onChange={(val, opt) => handleSelectProduct(row.key, val, opt)}
                       searchOptions={loadProductsOptions}
-                      placeholder="Buscar produto..."
+                      placeholder="Buscar por ID, nome ou código..."
                       onCreate={() => {
                         setProductDialogRowKey(row.key);
                         setProductDialogOpen(true);
@@ -430,7 +400,7 @@ export default function SaleDetailPage() {
                       createLabel="Novo produto"
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="lg:col-span-2">
                     <FormField
                       label="Qtd"
                       type="number"
@@ -439,7 +409,7 @@ export default function SaleDetailPage() {
                       onChange={(e) => updateProductRow(row.key, { quantity: e.target.value })}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="lg:col-span-2">
                     <FormField
                       label="Preço (R$)"
                       inputMode="decimal"
@@ -447,20 +417,20 @@ export default function SaleDetailPage() {
                       onChange={(e) => updateProductRow(row.key, { price: e.target.value })}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="lg:col-span-2">
                     <FormField
-                      label="Desc. (R$)"
+                      label="Desconto (R$)"
                       inputMode="decimal"
                       value={row.discount}
                       onChange={(e) => updateProductRow(row.key, { discount: e.target.value })}
                     />
                   </div>
-                  <div className="flex items-end justify-end sm:col-span-1">
+                  <div className="flex items-end justify-end lg:col-span-1">
                     {productRows.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeProductRow(row.key)}
-                        className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        className="mb-1 rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         aria-label="Remover produto"
                       >
                         <IconTrash size={16} />
@@ -472,24 +442,28 @@ export default function SaleDetailPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[520px] text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                    <th className="py-2">Produto</th>
-                    <th className="py-2 text-right">Qtd</th>
-                    <th className="py-2 text-right">Preço</th>
-                    <th className="py-2 text-right">Desconto</th>
+                    <th className="py-2 pr-4">Produto</th>
+                    <th className="py-2 pr-4 text-right">Qtd</th>
+                    <th className="py-2 pr-4 text-right">Preço</th>
+                    <th className="py-2 pr-4 text-right">Desconto</th>
                     <th className="py-2 text-right">Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(sale.products ?? []).map((item) => (
                     <tr key={item.id} className="border-b border-border/50 last:border-0">
-                      <td className="py-2 font-medium">{item.product?.name ?? "Produto"}</td>
-                      <td className="py-2 text-right">{item.quantity}</td>
-                      <td className="py-2 text-right">{formatCurrency(item.price)}</td>
-                      <td className="py-2 text-right">{formatCurrency(item.discount ?? 0)}</td>
-                      <td className="py-2 text-right font-medium">
+                      <td className="py-2.5 pr-4 font-medium">{item.product?.name ?? "Produto"}</td>
+                      <td className="py-2.5 pr-4 text-right whitespace-nowrap">{item.quantity}</td>
+                      <td className="py-2.5 pr-4 text-right whitespace-nowrap">
+                        {formatCurrency(item.price)}
+                      </td>
+                      <td className="py-2.5 pr-4 text-right whitespace-nowrap">
+                        {formatCurrency(item.discount ?? 0)}
+                      </td>
+                      <td className="py-2.5 text-right font-medium whitespace-nowrap">
                         {formatCurrency(item.total_price ?? 0)}
                       </td>
                     </tr>
@@ -500,37 +474,38 @@ export default function SaleDetailPage() {
           )}
         </section>
 
-        {/* 3. PAGAMENTOS + RESUMO FINANCEIRO (IGUAL À OS) */}
+        {/* 4. FINANCEIRO UNIFICADO: PAGAMENTOS (ESQUERDA) + RESUMO (DIREITA) */}
         <section className="grid grid-cols-1 divide-y divide-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           <div className="p-5 sm:px-6 lg:col-span-7">
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 font-semibold">
                 <IconCash size={18} /> Pagamentos
               </h2>
-              {sale.status !== "CANCELLED" && parseDecimalValue(String(sale.balance ?? sale.total_price)) > 0 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPaymentDialogOpen(true)}
-                >
-                  Registrar pagamento
-                </Button>
-              )}
+              {sale.status !== "CANCELLED" &&
+                parseDecimalValue(String(sale.balance ?? sale.total_price)) > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPaymentDialogOpen(true)}
+                  >
+                    Registrar pagamento
+                  </Button>
+                )}
             </div>
 
             {(sale.payments ?? []).length === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhum pagamento registrado.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[460px] text-sm">
                   <thead>
                     <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                      <th className="py-2">Data</th>
-                      <th className="py-2">Forma</th>
-                      <th className="py-2 text-right">Valor</th>
-                      <th className="py-2 text-right">Líquido</th>
-                      <th className="py-2" />
+                      <th className="py-2 pr-3">Data</th>
+                      <th className="py-2 pr-3">Forma / Destino</th>
+                      <th className="py-2 pr-3 text-right">Valor</th>
+                      <th className="py-2 pr-2 text-right">Líquido</th>
+                      <th className="py-2 print:hidden" />
                     </tr>
                   </thead>
                   <tbody>
@@ -538,43 +513,55 @@ export default function SaleDetailPage() {
                       const feeVal = parseDecimalValue(String(payment.fee_amount ?? "0"));
                       return (
                         <tr key={payment.id} className="border-b border-border/50 last:border-0">
-                          <td className="py-2 text-xs text-muted-foreground">
-                            {formatDateTime(payment.paid_at)}
+                          <td className="py-2.5 pr-3 align-top whitespace-nowrap">
+                            <div>{formatDateTime(payment.paid_at)}</div>
+                            {payment.created_by_name && (
+                              <div className="text-xs text-muted-foreground">
+                                {payment.created_by_name}
+                              </div>
+                            )}
                           </td>
-                          <td className="py-2">
+                          <td className="py-2.5 pr-3 align-top">
                             <div className="font-medium">
                               {PAYMENT_METHOD_LABELS[payment.method]}
                               {payment.method === "CREDIT" && payment.installments > 1
-                                ? ` ${payment.installments}x`
+                                ? ` (${payment.installments}x)`
                                 : ""}
                             </div>
                             {payment.machine && (
                               <div className="text-xs text-muted-foreground">
-                                {payment.machine.name}
-                                {feeVal > 0 ? ` • Taxa ${formatCurrency(feeVal)}` : ""}
+                                Maquininha: {payment.machine.name}
+                                {feeVal > 0
+                                  ? ` · Taxa ${payment.fee_percentage.replace(".", ",")}%`
+                                  : ""}
                               </div>
                             )}
                             {payment.pix_account && (
                               <div className="text-xs text-muted-foreground">
-                                PIX: {payment.pix_account.name}
+                                Conta PIX: {payment.pix_account.name}
                               </div>
                             )}
                             {payment.notes && (
                               <div className="text-xs text-muted-foreground">{payment.notes}</div>
                             )}
                           </td>
-                          <td className="py-2 text-right font-medium">
+                          <td className="py-2.5 pr-3 text-right align-top font-medium whitespace-nowrap">
                             {formatCurrency(payment.amount)}
                           </td>
-                          <td className="py-2 text-right text-emerald-600 dark:text-emerald-400">
-                            {formatCurrency(payment.net_amount)}
+                          <td className="py-2.5 pr-2 text-right align-top whitespace-nowrap">
+                            <div className="font-medium">{formatCurrency(payment.net_amount)}</div>
+                            {feeVal > 0 && (
+                              <div className="text-xs text-muted-foreground">
+                                -{formatCurrency(payment.fee_amount)}
+                              </div>
+                            )}
                           </td>
-                          <td className="py-2 text-right">
+                          <td className="py-2.5 text-right align-top print:hidden">
                             {isAdminOrManager && (
                               <button
                                 type="button"
-                                onClick={() => void handleRefund(payment.id)}
-                                className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => setRefundTarget(payment)}
+                                className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                 aria-label="Estornar pagamento"
                                 title="Estornar"
                               >
@@ -594,10 +581,10 @@ export default function SaleDetailPage() {
           <div className="flex flex-col justify-between bg-muted/10 p-5 sm:px-6 lg:col-span-5">
             <div>
               <h2 className="mb-3 font-semibold">Resumo financeiro</h2>
-              <div className="space-y-1.5 text-sm">
-                <div className="flex justify-between">
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between gap-4">
                   <span className="text-muted-foreground">Produtos</span>
-                  <span>
+                  <span className="whitespace-nowrap">
                     {formatCurrency(
                       editing
                         ? productsTotal
@@ -622,15 +609,15 @@ export default function SaleDetailPage() {
                     />
                   </div>
                 ) : parseDecimalValue(String(sale.discount ?? "0")) > 0 ? (
-                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                  <div className="flex justify-between gap-4 text-emerald-600 dark:text-emerald-400">
                     <span>Desconto da venda</span>
-                    <span>-{formatCurrency(sale.discount ?? 0)}</span>
+                    <span className="whitespace-nowrap">-{formatCurrency(sale.discount ?? 0)}</span>
                   </div>
                 ) : null}
 
-                <div className="flex justify-between border-t border-border pt-2 font-semibold">
+                <div className="flex justify-between gap-4 border-t border-border pt-2 font-semibold">
                   <span>Total da venda</span>
-                  <span>
+                  <span className="whitespace-nowrap">
                     {formatCurrency(
                       editing
                         ? Math.max(0, productsTotal - parseDecimalValue(saleDiscount))
@@ -639,32 +626,71 @@ export default function SaleDetailPage() {
                   </span>
                 </div>
 
-                <div className="flex justify-between text-muted-foreground">
+                <div className="flex justify-between gap-4 text-muted-foreground">
                   <span>Pago</span>
-                  <span>{formatCurrency(sale.paid_total ?? 0)}</span>
+                  <span className="whitespace-nowrap">{formatCurrency(sale.paid_total ?? 0)}</span>
                 </div>
 
                 {parseDecimalValue(String(sale.total_fees ?? "0")) > 0 && (
                   <>
-                    <div className="flex justify-between text-xs text-muted-foreground">
+                    <div className="flex justify-between gap-4 text-xs text-muted-foreground">
                       <span>Taxas de maquininha</span>
-                      <span>-{formatCurrency(sale.total_fees ?? 0)}</span>
+                      <span className="whitespace-nowrap">
+                        -{formatCurrency(sale.total_fees ?? 0)}
+                      </span>
                     </div>
-                    <div className="flex justify-between text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                    <div className="flex justify-between gap-4 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                       <span>Líquido recebido</span>
-                      <span>{formatCurrency(sale.net_paid_total ?? 0)}</span>
+                      <span className="whitespace-nowrap">
+                        {formatCurrency(sale.net_paid_total ?? 0)}
+                      </span>
                     </div>
                   </>
                 )}
 
-                <div className="flex justify-between border-t border-border pt-2 font-semibold">
+                <div className="flex justify-between gap-4 border-t border-border pt-2 font-semibold">
                   <span>Saldo</span>
-                  <span>{formatCurrency(sale.balance ?? sale.total_price)}</span>
+                  <span className="whitespace-nowrap">
+                    {formatCurrency(sale.balance ?? sale.total_price)}
+                  </span>
                 </div>
               </div>
             </div>
           </div>
         </section>
+
+        {/* 5. RODAPÉ INTEGRADO DE AÇÕES / TRANSIÇÕES DE STATUS */}
+        {(editing || !isClosed) && (
+          <div className="flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-border bg-muted/20 px-4 py-3 sm:px-6 sm:py-4">
+            {editing ? (
+              <>
+                <Button variant="outline" onClick={() => void load().then(() => setEditing(false))}>
+                  Cancelar edição
+                </Button>
+                <Button onClick={() => void handleSave()} loading={saving}>
+                  <IconDeviceFloppy size={16} /> Salvar alterações
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="destructive"
+                  loading={saving}
+                  onClick={() => setCancelOpen(true)}
+                >
+                  Cancelar venda
+                </Button>
+                <Button
+                  variant="default"
+                  loading={saving}
+                  onClick={() => void handleStatusChange("DONE")}
+                >
+                  Concluir venda
+                </Button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       <PaymentDialog
@@ -691,12 +717,14 @@ export default function SaleDetailPage() {
         onClose={() => setCancelOpen(false)}
         title="Cancelar venda"
         onSubmit={() => void handleStatusChange("CANCELLED")}
-        submitLabel="Confirmar cancelamento"
+        submitLabel="Cancelar venda"
         loading={saving}
+        destructive
+        maxWidth="max-w-md"
       >
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm">
           Tem certeza que deseja cancelar a <strong>Venda #{sale.number}</strong>? Os produtos
-          serão devolvidos automaticamente ao estoque.
+          serão devolvidos automaticamente ao estoque e esta ação é definitiva.
         </p>
       </Dialog>
 
@@ -707,11 +735,36 @@ export default function SaleDetailPage() {
         onSubmit={() => void handleDelete()}
         submitLabel="Excluir"
         loading={saving}
+        destructive
+        maxWidth="max-w-md"
       >
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm">
           Tem certeza que deseja excluir permanentemente a <strong>Venda #{sale.number}</strong>?
         </p>
       </Dialog>
-    </div>
+
+      <Dialog
+        open={refundTarget !== null}
+        onClose={() => {
+          if (!refunding) setRefundTarget(null);
+        }}
+        title="Estornar pagamento"
+        onSubmit={() => void handleConfirmRefund()}
+        submitLabel="Estornar"
+        loading={refunding}
+        destructive
+        maxWidth="max-w-md"
+      >
+        <p className="text-sm">
+          Você tem certeza que deseja estornar esse pagamento?
+        </p>
+        {refundTarget && (
+          <p className="mt-2 rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            {PAYMENT_METHOD_LABELS[refundTarget.method]} —{" "}
+            <strong className="text-foreground">{formatCurrency(refundTarget.amount)}</strong>
+          </p>
+        )}
+      </Dialog>
+    </main>
   );
 }

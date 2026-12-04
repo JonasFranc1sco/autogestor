@@ -49,6 +49,17 @@ export async function getProducts(
   return response.data.results;
 }
 
+export async function getLowStockProducts(pageSize: number = 200): Promise<Product[]> {
+  const response = await api.get<Paginated<Product>>("/api/products/", {
+    params: {
+      low_stock: "true",
+      ordering: "stock_quantity",
+      page_size: pageSize,
+    },
+  });
+  return response.data.results;
+}
+
 export async function getProductsPaginated(params?: {
   page?: number;
   page_size?: number;

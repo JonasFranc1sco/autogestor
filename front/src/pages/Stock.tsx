@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { IconLoader2, IconArrowDown, IconArrowUp, IconAdjustments } from "@tabler/icons-react";
+import {
+  IconLoader2,
+  IconArrowDown,
+  IconArrowUp,
+  IconAdjustments,
+  IconAlertTriangle,
+  IconCopy,
+} from "@tabler/icons-react";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { Dialog } from "@/components/layout/Dialog";
+import { Button } from "@/components/ui/button";
 import { FormField, FormSelect, FormTextarea } from "@/components/ui/form";
 import { SearchableSelect, type SearchableOption } from "@/components/ui/searchable-select";
 import { Pagination } from "@/components/ui/pagination";
@@ -13,8 +21,8 @@ import {
   type StockMovement,
   type MovementType,
 } from "@/services/stock.service";
-import { getProducts, type Product } from "@/services/product.service";
-import { isInvalidPageError, LIST_PAGE_SIZE } from "@/services/pagination";
+import { getLowStockProducts, getProducts, type Product } from "@/services/product.service";
+import { isInvalidPageError } from "@/services/pagination";
 import { formatDateTime } from "@/lib/format";
 import { extractApiErrorMessage, extractFieldErrors } from "@/lib/errors";
 
@@ -48,7 +56,8 @@ export default function StockPage() {
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [lowStock, setLowStock] = useState<Product[]>([]);
+  const [lowStockDialogOpen, setLowStockDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -66,13 +75,13 @@ export default function StockPage() {
     return list.map((product) => ({
       id: product.id,
       primary: product.name,
-      secondary: `Saldo: ${product.stock_quantity} un.`,
+      secondary: `ID: ${product.id.slice(0, 8)} • Saldo: ${product.stock_quantity} un.`,
     }));
   }, []);
 
-  const loadProducts = useCallback(async () => {
+  const loadLowStock = useCallback(async () => {
     try {
-      setProducts(await getProducts(undefined, LIST_PAGE_SIZE));
+      setLowStock(await getLowStockProducts());
     } catch {
       // alerta de estoque baixo é complementar; não bloqueia a listagem
     }
@@ -105,8 +114,8 @@ export default function StockPage() {
   }, []);
 
   useEffect(() => {
-    void loadProducts();
-  }, [loadProducts]);
+    void loadLowStock();
+  }, [loadLowStock]);
 
   useEffect(() => {
     if (search === debouncedSearch) return;
@@ -121,9 +130,13 @@ export default function StockPage() {
     void load(page, debouncedSearch, productFilter);
   }, [page, debouncedSearch, productFilter, load]);
 
-  const lowStock = products.filter(
-    (product) => product.min_stock_quantity != null && product.stock_quantity <= product.min_stock_quantity,
-  );
+  function copyProductId(id: string) {
+    const shortId = id.slice(0, 8);
+    void navigator.clipboard?.writeText(shortId).then(
+      () => toast.success(`ID ${shortId} copiado.`),
+      () => toast.info(`ID do produto: ${shortId}`),
+    );
+  }
 
   function openCreate() {
     setForm(emptyForm);
@@ -167,7 +180,7 @@ export default function StockPage() {
       setDialogOpen(false);
       await Promise.all([
         load(page, debouncedSearch, productFilter),
-        loadProducts(),
+        loadLowStock(),
       ]);
     } catch (error) {
       setFieldErrors(extractFieldErrors(error));
@@ -186,31 +199,44 @@ export default function StockPage() {
       onAdd={openCreate}
       addLabel="Nova Movimentação"
     >
-      {lowStock.length > 0 && (
-        <div className="mb-4 rounded-lg bg-status-waiting/10 px-4 py-3">
-          <p className="text-sm font-medium text-status-waiting">
-            {lowStock.length} produto(s) no limite do estoque mínimo:
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {lowStock.map((product) => `${product.name} (${product.stock_quantity})`).join(", ")}
-          </p>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="w-full max-w-sm">
+          <SearchableSelect
+            label="Filtrar por produto"
+            optional
+            value={productFilter || null}
+            initialLabel={filterLabel || null}
+            onChange={(id, option) => {
+              setProductFilter(id ?? "");
+              setFilterLabel(option?.primary ?? "");
+              setPage(1);
+            }}
+            searchOptions={searchProducts}
+            placeholder="Todos os produtos"
+          />
         </div>
-      )}
 
-      <div className="mb-4 max-w-sm">
-        <SearchableSelect
-          label="Filtrar por produto"
-          optional
-          value={productFilter || null}
-          initialLabel={filterLabel || null}
-          onChange={(id, option) => {
-            setProductFilter(id ?? "");
-            setFilterLabel(option?.primary ?? "");
-            setPage(1);
-          }}
-          searchOptions={searchProducts}
-          placeholder="Todos os produtos"
-        />
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setLowStockDialogOpen(true)}
+          className="h-10 gap-2"
+        >
+          <IconAlertTriangle
+            size={16}
+            className={lowStock.length > 0 ? "text-status-waiting" : "text-muted-foreground"}
+          />
+          <span>Produtos no estoque mínimo</span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+              lowStock.length > 0
+                ? "bg-status-waiting/15 text-status-waiting"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {lowStock.length}
+          </span>
+        </Button>
       </div>
 
       <div className="rounded-2xl border border-border bg-surface">
@@ -326,6 +352,70 @@ export default function StockPage() {
             error={fieldErrors.reason}
           />
         </div>
+      </Dialog>
+
+      <Dialog
+        open={lowStockDialogOpen}
+        onClose={() => setLowStockDialogOpen(false)}
+        title="Produtos no estoque mínimo"
+        hideSubmit
+        maxWidth="max-w-3xl"
+      >
+        {lowStock.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            Nenhum produto no estoque mínimo no momento.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
+                  <th className="py-2.5 pr-3">ID</th>
+                  <th className="py-2.5 pr-3">Nome</th>
+                  <th className="py-2.5 pr-3">Referência</th>
+                  <th className="py-2.5 text-right">Quantidade</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lowStock.map((product) => {
+                  const shortId = product.id.slice(0, 8);
+                  return (
+                    <tr
+                      key={product.id}
+                      className="border-b border-border/50 last:border-0 hover:bg-foreground/[0.02]"
+                    >
+                      <td className="py-2.5 pr-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => copyProductId(product.id)}
+                          title={`Copiar ID (${product.id})`}
+                          className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                        >
+                          {shortId}
+                          <IconCopy size={12} />
+                        </button>
+                      </td>
+                      <td className="py-2.5 pr-3 font-medium">{product.name}</td>
+                      <td className="py-2.5 pr-3 text-muted-foreground">
+                        {product.reference_code ?? "—"}
+                      </td>
+                      <td className="py-2.5 text-right whitespace-nowrap">
+                        <span className="inline-block rounded-full bg-status-waiting/10 px-2.5 py-0.5 text-xs font-medium text-status-waiting">
+                          {product.stock_quantity} un.
+                        </span>
+                        {product.min_stock_quantity != null && (
+                          <span className="ml-1.5 text-xs text-muted-foreground">
+                            (mín. {product.min_stock_quantity})
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Dialog>
     </PageLayout>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   IconCreditCard,
@@ -64,6 +64,27 @@ function formatDecimalBR(value: number): string {
   return value.toFixed(2).replace(".", ",");
 }
 
+function computeOrderSubtotal(order: PayableRecord): number {
+  if (order.subtotal_price != null) {
+    return parseDecimalValue(String(order.subtotal_price));
+  }
+  const servicesSum = (order.services ?? []).reduce(
+    (sum, item) => sum + parseDecimalValue(String(item.total_price ?? 0)),
+    0,
+  );
+  const productsSum = (order.products ?? []).reduce(
+    (sum, item) => sum + parseDecimalValue(String(item.total_price ?? 0)),
+    0,
+  );
+  if (servicesSum + productsSum > 0) {
+    return servicesSum + productsSum;
+  }
+  return (
+    parseDecimalValue(String(order.total_price ?? "0")) +
+    parseDecimalValue(String(order.discount ?? "0"))
+  );
+}
+
 export function PaymentDialog({
   open,
   onClose,
@@ -77,6 +98,7 @@ export function PaymentDialog({
   const [pixAccounts, setPixAccounts] = useState<PixAccount[]>([]);
   const [discountInput, setDiscountInput] = useState("0,00");
   const [rows, setRows] = useState<PaymentEntryRow[]>([]);
+  const [autoSyncAmount, setAutoSyncAmount] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const defaultMachineId = useMemo(
@@ -88,16 +110,25 @@ export function PaymentDialog({
     [pixAccounts],
   );
 
+  const orderRef = useRef(order);
+  orderRef.current = order;
+
   useEffect(() => {
     if (!open) return;
 
-    const currentDiscount = parseDecimalValue(String(order.discount ?? "0"));
+    const currentOrder = orderRef.current;
+    const currentDiscount = parseDecimalValue(String(currentOrder.discount ?? "0"));
+    const initialSubtotal = computeOrderSubtotal(currentOrder);
+    const initialPaid = parseDecimalValue(String(currentOrder.paid_total ?? "0"));
+    const initialBalance = Math.max(0, Math.max(0, initialSubtotal - currentDiscount) - initialPaid);
+
     setDiscountInput(currentDiscount > 0 ? formatDecimalBR(currentDiscount) : "");
+    setAutoSyncAmount(true);
     setRows([
       {
         key: ++entrySeq,
         method: "CASH",
-        amount: "",
+        amount: initialBalance > 0 ? formatDecimalBR(initialBalance) : "",
         machine_id: "",
         pix_account_id: "",
         pix_via_machine: false,
@@ -113,22 +144,9 @@ export function PaymentDialog({
       setMachines(loadedMachines);
       setPixAccounts(loadedPix);
     });
-  }, [open, order.id, order.discount]);
+  }, [open, order.id]);
 
-  const subtotal = useMemo(() => {
-    if (order.subtotal_price != null) {
-      return parseDecimalValue(String(order.subtotal_price));
-    }
-    const servicesSum = (order.services ?? []).reduce(
-      (sum, item) => sum + parseDecimalValue(String(item.total_price ?? 0)),
-      0,
-    );
-    const productsSum = (order.products ?? []).reduce(
-      (sum, item) => sum + parseDecimalValue(String(item.total_price ?? 0)),
-      0,
-    );
-    return servicesSum + productsSum;
-  }, [order]);
+  const subtotal = useMemo(() => computeOrderSubtotal(order), [order]);
 
   const paidTotal = parseDecimalValue(String(order.paid_total ?? "0"));
   const originalDiscount = parseDecimalValue(String(order.discount ?? "0"));
@@ -181,6 +199,7 @@ export function PaymentDialog({
   }
 
   function handleAddPaymentRow() {
+    setAutoSyncAmount(false);
     const remaining = Math.max(0, availableBalance - totalPayingNow);
     setRows((current) => [
       ...current,
@@ -197,12 +216,33 @@ export function PaymentDialog({
     ]);
   }
 
+  function handleDiscountChange(nextValue: string) {
+    setDiscountInput(nextValue);
+    if (autoSyncAmount && rows.length === 1) {
+      const nextDiscount = Math.max(0, parseDecimalValue(nextValue));
+      const nextBalance = Math.max(0, Math.max(0, subtotal - nextDiscount) - paidTotal);
+      setRows((current) =>
+        current.length === 1
+          ? [
+              {
+                ...current[0],
+                amount: nextBalance > 0 ? formatDecimalBR(nextBalance) : "",
+              },
+            ]
+          : current,
+      );
+    }
+  }
+
   function handleFillRemaining(key: number) {
     const othersTotal = rows.reduce(
       (sum, row) => (row.key === key ? sum : sum + parseDecimalValue(row.amount)),
       0,
     );
     const remaining = Math.max(0, availableBalance - othersTotal);
+    if (rows.length === 1) {
+      setAutoSyncAmount(true);
+    }
     updateRow(key, (row) => ({
       ...row,
       amount: remaining > 0 ? formatDecimalBR(remaining) : "",
@@ -228,11 +268,11 @@ export function PaymentDialog({
       return;
     }
     if (Number.parseFloat(parsedDiscount) > subtotal) {
-      toast.error("O desconto não pode ser maior que o subtotal da OS.");
+      toast.error(`O desconto não pode ser maior que o subtotal da ${entityLabel}.`);
       return;
     }
     if (subtotal - Number.parseFloat(parsedDiscount) < paidTotal) {
-      toast.error("O valor final da OS não pode ficar menor que o valor já pago.");
+      toast.error(`O valor final da ${entityLabel} não pode ficar menor que o valor já pago.`);
       return;
     }
 
@@ -313,36 +353,32 @@ export function PaymentDialog({
       maxWidth="max-w-2xl"
     >
       <div className="space-y-4">
-        {/* RESUMO DA OS + DESCONTO NO FECHAMENTO */}
+        {/* RESUMO DO SALDO */}
         <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1 text-sm">
-              <div className="flex justify-between text-muted-foreground">
-                <span>Subtotal dos itens:</span>
-                <span>{formatCurrency(subtotal)}</span>
-              </div>
-              <div className="flex justify-between text-muted-foreground">
-                <span>Já pago na {entityLabel}:</span>
-                <span>{formatCurrency(paidTotal)}</span>
-              </div>
-              <div className="flex justify-between border-t border-border/60 pt-1 font-semibold">
-                <span>Saldo a receber:</span>
-                <span className="text-primary">{formatCurrency(availableBalance)}</span>
-              </div>
+          <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3 sm:gap-4">
+            <div className="flex items-center justify-between sm:flex-col sm:items-start">
+              <span className="text-xs text-muted-foreground">Subtotal dos itens</span>
+              <span className="font-medium tabular-nums">{formatCurrency(subtotal)}</span>
             </div>
-
-            <div>
-              <FormField
-                label={`Desconto na ${entityLabel} (R$)`}
-                optional
-                id="checkout-order-discount"
-                inputMode="decimal"
-                value={discountInput}
-                onChange={(e) => setDiscountInput(e.target.value)}
-                placeholder="0,00"
-              />
+            <div className="flex items-center justify-between sm:flex-col sm:items-start">
+              <span className="text-xs text-muted-foreground">Já pago na {entityLabel}</span>
+              <span className="font-medium tabular-nums">{formatCurrency(paidTotal)}</span>
+            </div>
+            <div className="flex items-center justify-between border-t border-border/60 pt-2 sm:flex-col sm:items-start sm:border-t-0 sm:pt-0">
+              <span className="text-xs font-medium text-muted-foreground">Saldo a receber</span>
+              <span className="text-base font-bold tabular-nums text-primary">
+                {formatCurrency(availableBalance)}
+              </span>
             </div>
           </div>
+          {discountValue > 0 && (
+            <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 text-xs text-muted-foreground">
+              <span>Desconto aplicado</span>
+              <span className="font-medium tabular-nums text-amber-600 dark:text-amber-400">
+                - {formatCurrency(discountValue)}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* FORMAS DE PAGAMENTO (1 OU MAIS) */}
@@ -395,9 +431,10 @@ export function PaymentDialog({
                         id={`payment-amount-${idx}`}
                         value={row.amount}
                         inputMode="decimal"
-                        onChange={(e) =>
-                          updateRow(row.key, (current) => ({ ...current, amount: e.target.value }))
-                        }
+                        onChange={(e) => {
+                          setAutoSyncAmount(false);
+                          updateRow(row.key, (current) => ({ ...current, amount: e.target.value }));
+                        }}
                         placeholder="0,00"
                       />
                     </div>
@@ -612,6 +649,19 @@ export function PaymentDialog({
           </Button>
         </div>
 
+        {/* DESCONTO NO FECHAMENTO */}
+        <div className="rounded-xl border border-border bg-surface/60 p-4">
+          <FormField
+            label={`Desconto na ${entityLabel} (R$)`}
+            optional
+            id="checkout-order-discount"
+            inputMode="decimal"
+            value={discountInput}
+            onChange={(e) => handleDiscountChange(e.target.value)}
+            placeholder="0,00"
+          />
+        </div>
+
         {/* TOTALIZADOR DO LANÇAMENTO */}
         <div className="rounded-xl border border-border bg-muted/30 p-3.5 text-sm space-y-1">
           <div className="flex justify-between">
@@ -648,7 +698,7 @@ export function PaymentDialog({
               }
             >
               {remainingAfter <= 0.009 && remainingAfter >= -0.009
-                ? "OS quitada"
+                ? `${entityLabel === "OS" ? "OS" : "Venda"} quitada`
                 : formatCurrency(Math.abs(remainingAfter))}
             </span>
           </div>

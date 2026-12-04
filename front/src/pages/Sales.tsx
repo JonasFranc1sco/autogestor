@@ -53,6 +53,8 @@ export default function SalesPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -71,7 +73,10 @@ export default function SalesPage() {
   const requestIdRef = useRef(0);
 
   const load = useCallback(
-    async (targetPage: number, filters?: { query?: string; status?: string }) => {
+    async (
+      targetPage: number,
+      filters?: { query?: string; status?: string; date_from?: string; date_to?: string },
+    ) => {
       const requestId = ++requestIdRef.current;
       setLoading(true);
       try {
@@ -79,6 +84,8 @@ export default function SalesPage() {
           page: targetPage,
           search: filters?.query,
           status: filters?.status,
+          date_from: filters?.date_from,
+          date_to: filters?.date_to,
         });
         if (requestId !== requestIdRef.current) return;
         setSales(data.results);
@@ -109,8 +116,13 @@ export default function SalesPage() {
   }, [search, debouncedSearch]);
 
   useEffect(() => {
-    void load(page, { query: debouncedSearch, status: statusFilter });
-  }, [load, page, debouncedSearch, statusFilter]);
+    void load(page, {
+      query: debouncedSearch,
+      status: statusFilter,
+      date_from: dateFrom,
+      date_to: dateTo,
+    });
+  }, [load, page, debouncedSearch, statusFilter, dateFrom, dateTo]);
 
   const loadClientsOptions = useCallback(async (q: string): Promise<SearchableOption[]> => {
     const list = await getClients(q || undefined);
@@ -136,7 +148,7 @@ export default function SalesPage() {
     return list.map((p) => ({
       id: p.id,
       primary: p.name,
-      secondary: `${formatCurrency(p.sale_price)} • Estoque: ${p.stock_quantity}`,
+      secondary: `ID: ${p.id.slice(0, 8)} • ${formatCurrency(p.sale_price)} • Estoque: ${p.stock_quantity}`,
     }));
   }, []);
 
@@ -289,10 +301,10 @@ export default function SalesPage() {
       addLabel="Nova venda"
       onAdd={openNewDialog}
     >
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="w-44">
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="w-full sm:w-48">
           <FormSelect
-            label=""
+            label="Filtrar por status"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
@@ -305,6 +317,51 @@ export default function SalesPage() {
             <option value="CANCELLED">{SALE_STATUS_LABELS.CANCELLED}</option>
           </FormSelect>
         </div>
+
+        <div className="w-full sm:w-44">
+          <FormField
+            label="Data inicial"
+            type="date"
+            value={dateFrom}
+            max={dateTo || undefined}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setPage(1);
+            }}
+            className="h-10 [&_input]:h-full"
+          />
+        </div>
+
+        <div className="w-full sm:w-44">
+          <FormField
+            label="Data final"
+            type="date"
+            value={dateTo}
+            min={dateFrom || undefined}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setPage(1);
+            }}
+            className="h-10 [&_input]:h-full"
+          />
+        </div>
+
+        {(statusFilter || dateFrom || dateTo) && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setStatusFilter("");
+              setDateFrom("");
+              setDateTo("");
+              setPage(1);
+            }}
+            className="h-10"
+          >
+            Limpar filtros
+          </Button>
+        )}
       </div>
       {loading ? (
         <div className="flex items-center justify-center py-20 text-muted-foreground">
@@ -455,7 +512,7 @@ export default function SalesPage() {
                           initialLabel={row.label}
                           onChange={(val, opt) => handleSelectProduct(row.key, val, opt)}
                           searchOptions={loadProductsOptions}
-                          placeholder="Buscar produto..."
+                          placeholder="Buscar por ID, nome ou código..."
                           onCreate={() => {
                             setProductDialogRowKey(row.key);
                             setProductDialogOpen(true);

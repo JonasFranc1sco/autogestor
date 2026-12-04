@@ -250,3 +250,26 @@ class SaleTests(TestCase):
             format="json",
         )
         self.assertEqual(cross.status_code, 400)
+
+    def test_filter_sales_by_date_range(self):
+        from datetime import datetime, timezone as dt_timezone
+
+        r1 = self._create_sale()
+        r2 = self._create_sale()
+        self.assertEqual(r1.status_code, 201)
+        self.assertEqual(r2.status_code, 201)
+
+        Sale.objects.filter(id=r1.data["id"]).update(
+            created_at=datetime(2026, 3, 5, 15, 0, tzinfo=dt_timezone.utc)
+        )
+        Sale.objects.filter(id=r2.data["id"]).update(
+            created_at=datetime(2026, 3, 22, 15, 0, tzinfo=dt_timezone.utc)
+        )
+
+        res = self.api.get(
+            "/api/sales/",
+            {"date_from": "2026-03-20", "date_to": "2026-03-25", "tz": "America/Cuiaba"},
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["count"], 1)
+        self.assertEqual(res.data["results"][0]["id"], r2.data["id"])

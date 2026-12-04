@@ -1213,7 +1213,7 @@ class ServiceOrderAttachmentAndWarrantyTests(ServiceOrderBaseTestCase):
         item = response.data["services"][0]
         self.assertEqual(item["service"]["warranty_days"], 180)
 
-    def test_mechanic_can_upload_and_delete_own_attachment_but_not_others(self):
+    def test_mechanic_can_upload_but_cannot_delete_attachments(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         order_id = self.create_order()
@@ -1236,18 +1236,18 @@ class ServiceOrderAttachmentAndWarrantyTests(ServiceOrderBaseTestCase):
         self.assertEqual(mech_resp.status_code, status.HTTP_201_CREATED, mech_resp.data)
         mech_attachment_id = mech_resp.data["id"]
 
-        # Mecânico consegue remover o próprio anexo
+        # Mecânico não pode remover nenhum anexo (nem o próprio)
         del_own = self.client.delete(f"{OS_URL}{order_id}/attachments/{mech_attachment_id}/")
-        self.assertEqual(del_own.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(del_own.status_code, status.HTTP_403_FORBIDDEN)
 
-        # Mecânico não consegue remover anexo enviado pelo Admin
         del_other = self.client.delete(f"{OS_URL}{order_id}/attachments/{admin_attachment_id}/")
         self.assertEqual(del_other.status_code, status.HTTP_403_FORBIDDEN)
 
         self.client.force_authenticate(self.admin)
+        self.client.delete(f"{OS_URL}{order_id}/attachments/{mech_attachment_id}/")
         self.client.delete(f"{OS_URL}{order_id}/attachments/{admin_attachment_id}/")
 
-    def test_attendant_can_delete_attachment(self):
+    def test_only_admin_and_manager_can_delete_attachment(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
 
         order_id = self.create_order()
@@ -1267,6 +1267,17 @@ class ServiceOrderAttachmentAndWarrantyTests(ServiceOrderBaseTestCase):
             workshop=self.workshop,
         )
         self.client.force_authenticate(attendant)
+        del_resp = self.client.delete(f"{OS_URL}{order_id}/attachments/{attachment_id}/")
+        self.assertEqual(del_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+        manager = User.objects.create_user(
+            email="gerente@oficina.com",
+            password="senhaForte123",
+            full_name="Gerente",
+            role=Role.MANAGER,
+            workshop=self.workshop,
+        )
+        self.client.force_authenticate(manager)
         del_resp = self.client.delete(f"{OS_URL}{order_id}/attachments/{attachment_id}/")
         self.assertEqual(del_resp.status_code, status.HTTP_204_NO_CONTENT)
 
@@ -1401,3 +1412,22 @@ class ServiceOrderFilterTests(ServiceOrderBaseTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["id"], self.order_fiat_id)
+
+    def test_filter_by_date_range(self):
+        from datetime import datetime, timezone as dt_timezone
+        from service_order.models import ServiceOrder
+
+        ServiceOrder.objects.filter(id=self.order_vw_id).update(
+            created_at=datetime(2026, 3, 10, 15, 0, tzinfo=dt_timezone.utc)
+        )
+        ServiceOrder.objects.filter(id=self.order_fiat_id).update(
+            created_at=datetime(2026, 3, 20, 15, 0, tzinfo=dt_timezone.utc)
+        )
+
+        res = self.client.get(
+            OS_URL,
+            {"date_from": "2026-03-15", "date_to": "2026-03-25", "tz": "America/Cuiaba"},
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["count"], 1)
+        self.assertEqual(res.data["results"][0]["id"], self.order_fiat_id)

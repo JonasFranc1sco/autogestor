@@ -1,4 +1,6 @@
+from datetime import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import filters, serializers, status, viewsets
@@ -35,6 +37,40 @@ class SaleViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     search_fields = ["number", "client__name", "seller__full_name"]
     ordering_fields = ["created_at", "number", "total_price", "status"]
     ordering = ["-created_at"]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        params = self.request.query_params
+
+        raw_tz = (params.get("tz") or "").strip()
+        user_tz = timezone.get_current_timezone()
+        if raw_tz:
+            try:
+                user_tz = ZoneInfo(raw_tz)
+            except (ZoneInfoNotFoundError, KeyError, ValueError):
+                pass
+
+        date_from = (params.get("date_from") or "").strip()
+        if date_from:
+            try:
+                d_from = datetime.strptime(date_from, "%Y-%m-%d").date()
+            except ValueError:
+                raise ValidationError({"date_from": "Data inválida. Use YYYY-MM-DD."})
+            queryset = queryset.filter(
+                created_at__gte=datetime.combine(d_from, datetime.min.time(), tzinfo=user_tz)
+            )
+
+        date_to = (params.get("date_to") or "").strip()
+        if date_to:
+            try:
+                d_to = datetime.strptime(date_to, "%Y-%m-%d").date()
+            except ValueError:
+                raise ValidationError({"date_to": "Data inválida. Use YYYY-MM-DD."})
+            queryset = queryset.filter(
+                created_at__lte=datetime.combine(d_to, datetime.max.time(), tzinfo=user_tz)
+            )
+
+        return queryset
 
     def perform_destroy(self, instance):
         if self.request.user.role not in (Role.ADMIN, Role.MANAGER):

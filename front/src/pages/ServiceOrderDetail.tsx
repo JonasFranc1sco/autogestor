@@ -34,6 +34,7 @@ import {
   STATUS_TRANSITIONS,
   PAYMENT_METHOD_LABELS,
   type ServiceOrder,
+  type ServiceOrderPayment,
   type ServiceOrderStatus,
   type ServiceOrderAttachment,
 } from "@/services/serviceOrder.service";
@@ -103,6 +104,8 @@ export default function ServiceOrderDetailPage() {
   const [odometer, setOdometer] = useState("");
   const [orderDiscount, setOrderDiscount] = useState("");
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [refundTarget, setRefundTarget] = useState<ServiceOrderPayment | null>(null);
+  const [refunding, setRefunding] = useState(false);
   const [attachments, setAttachments] = useState<ServiceOrderAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
 
@@ -193,7 +196,7 @@ export default function ServiceOrderDetailPage() {
     return list.map((product) => ({
       id: product.id,
       primary: product.name,
-      secondary: `Estoque: ${product.stock_quantity} un.`,
+      secondary: `ID: ${product.id.slice(0, 8)} • Estoque: ${product.stock_quantity} un.`,
     }));
   }, []);
 
@@ -337,14 +340,18 @@ export default function ServiceOrderDetailPage() {
     }
   }
 
-  async function handleRefund(paymentId: string) {
-    if (!order) return;
+  async function handleConfirmRefund() {
+    if (!order || !refundTarget) return;
+    setRefunding(true);
     try {
-      await refundServiceOrderPayment(order.id, paymentId);
+      await refundServiceOrderPayment(order.id, refundTarget.id);
       toast.success("Pagamento estornado.");
+      setRefundTarget(null);
       await load();
     } catch (error) {
       toast.error(extractApiErrorMessage(error, "Não foi possível estornar o pagamento."));
+    } finally {
+      setRefunding(false);
     }
   }
 
@@ -666,7 +673,7 @@ export default function ServiceOrderDetailPage() {
                         );
                       }}
                       searchOptions={searchProducts}
-                      placeholder="Digite o nome ou código do produto..."
+                      placeholder="Digite o ID, nome ou código do produto..."
                       createLabel="Novo produto"
                       onCreate={() => {
                         setProductDialogRowKey(row.key);
@@ -779,8 +786,108 @@ export default function ServiceOrderDetailPage() {
           )}
         </section>
 
-        {/* 4. FINANCEIRO UNIFICADO: PAGAMENTOS (ESQUERDA) + RESUMO (DIREITA) */}
-        <section className="grid grid-cols-1 divide-y divide-border border-b border-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        {/* 4. OBSERVAÇÕES, ANEXOS E HISTÓRICO LADO A LADO */}
+        <section className="grid grid-cols-1 divide-y divide-border border-b border-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <div className="divide-y divide-border">
+            <div className="p-5 sm:px-6">
+              <h2 className="mb-2 font-semibold">Observações internas</h2>
+              {editing ? (
+                <FormTextarea
+                  label=""
+                  value={observations}
+                  onChange={(e) => setObservations(e.target.value)}
+                  placeholder="Observações internas"
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {order.observations || "Sem observações."}
+                </p>
+              )}
+            </div>
+
+            <div className="p-5 sm:px-6">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 font-semibold">
+                  <IconPaperclip size={18} /> Anexos
+                </h2>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted">
+                  <IconUpload size={16} />
+                  {uploading ? "Enviando..." : "Enviar anexo"}
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept="image/*,.pdf"
+                    disabled={uploading}
+                    onChange={(e) => {
+                      void handleUpload(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+
+              {attachments.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhum anexo enviado.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {attachments.map((attachment) => (
+                    <li key={attachment.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/50 px-3 py-2 text-sm">
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenAttachment(attachment)}
+                          className="block max-w-full truncate text-left font-medium text-primary hover:underline"
+                        >
+                          {attachment.description ?? "Anexo"}
+                        </button>
+                        <p className="text-xs text-muted-foreground">
+                          {formatDateTime(attachment.created_at)}
+                          {attachment.uploaded_by_name ? ` · ${attachment.uploaded_by_name}` : ""}
+                        </p>
+                      </div>
+                      {(user?.role === "ADMIN" || user?.role === "MANAGER") && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteAttachment(attachment.id)}
+                          aria-label="Remover anexo"
+                          title="Remover"
+                          className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <IconTrash size={16} />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          <div className="p-5 sm:px-6">
+            <h2 className="mb-4 font-semibold">Histórico</h2>
+            {(order.events ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhum evento registrado.</p>
+            ) : (
+              <ol className="space-y-3">
+                {(order.events ?? []).map((event) => (
+                  <li key={event.id} className="flex items-start gap-3 text-sm">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                    <div>
+                      <p>{event.description}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatDateTime(event.created_at)}
+                        {event.created_by_name ? ` · ${event.created_by_name}` : ""}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </section>
+
+        {/* 5. FINANCEIRO UNIFICADO NO FINAL: PAGAMENTOS (ESQUERDA) + RESUMO (DIREITA) */}
+        <section className="grid grid-cols-1 divide-y divide-border lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           <div className="p-5 sm:px-6 lg:col-span-7">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-semibold">
@@ -864,7 +971,7 @@ export default function ServiceOrderDetailPage() {
                             {(user?.role === "ADMIN" || user?.role === "MANAGER") && (
                               <button
                                 type="button"
-                                onClick={() => void handleRefund(payment.id)}
+                                onClick={() => setRefundTarget(payment)}
                                 className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                 aria-label="Estornar pagamento"
                                 title="Estornar"
@@ -958,106 +1065,6 @@ export default function ServiceOrderDetailPage() {
           </div>
         </section>
 
-        {/* 5. OBSERVAÇÕES, ANEXOS E HISTÓRICO LADO A LADO */}
-        <section className="grid grid-cols-1 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-          <div className="divide-y divide-border">
-            <div className="p-5 sm:px-6">
-              <h2 className="mb-2 font-semibold">Observações internas</h2>
-              {editing ? (
-                <FormTextarea
-                  label=""
-                  value={observations}
-                  onChange={(e) => setObservations(e.target.value)}
-                  placeholder="Observações internas"
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {order.observations || "Sem observações."}
-                </p>
-              )}
-            </div>
-
-            <div className="p-5 sm:px-6">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 font-semibold">
-                  <IconPaperclip size={18} /> Anexos
-                </h2>
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted">
-                  <IconUpload size={16} />
-                  {uploading ? "Enviando..." : "Enviar anexo"}
-                  <input
-                    type="file"
-                    className="hidden"
-                    accept="image/*,.pdf"
-                    disabled={uploading}
-                    onChange={(e) => {
-                      void handleUpload(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-              </div>
-
-              {attachments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nenhum anexo enviado.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {attachments.map((attachment) => (
-                    <li key={attachment.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/50 px-3 py-2 text-sm">
-                      <div className="min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => void handleOpenAttachment(attachment)}
-                          className="block max-w-full truncate text-left font-medium text-primary hover:underline"
-                        >
-                          {attachment.description ?? "Anexo"}
-                        </button>
-                        <p className="text-xs text-muted-foreground">
-                          {formatDateTime(attachment.created_at)}
-                          {attachment.uploaded_by_name ? ` · ${attachment.uploaded_by_name}` : ""}
-                        </p>
-                      </div>
-                      {(!isMechanic || (attachment.uploaded_by && attachment.uploaded_by === user?.id)) && (
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteAttachment(attachment.id)}
-                          aria-label="Remover anexo"
-                          title="Remover"
-                          className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <IconTrash size={16} />
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-
-          <div className="p-5 sm:px-6">
-            <h2 className="mb-4 font-semibold">Histórico</h2>
-            {(order.events ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhum evento registrado.</p>
-            ) : (
-              <ol className="space-y-3">
-                {(order.events ?? []).map((event) => (
-                  <li key={event.id} className="flex items-start gap-3 text-sm">
-                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                    <div>
-                      <p>{event.description}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatDateTime(event.created_at)}
-                        {event.created_by_name ? ` · ${event.created_by_name}` : ""}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        </section>
-
         {/* 6. RODAPÉ INTEGRADO DE AÇÕES / TRANSIÇÕES DE STATUS */}
         {(editing || transitions.length > 0) && (
           <div className="flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-border bg-muted/20 px-4 py-3 sm:px-6 sm:py-4">
@@ -1124,6 +1131,29 @@ export default function ServiceOrderDetailPage() {
         <p className="text-sm">
           Tem certeza que deseja cancelar a <strong>OS #{order.number}</strong>? Esta ação é definitiva.
         </p>
+      </Dialog>
+
+      <Dialog
+        open={refundTarget !== null}
+        onClose={() => {
+          if (!refunding) setRefundTarget(null);
+        }}
+        title="Estornar pagamento"
+        onSubmit={() => void handleConfirmRefund()}
+        submitLabel="Estornar"
+        loading={refunding}
+        destructive
+        maxWidth="max-w-md"
+      >
+        <p className="text-sm">
+          Você tem certeza que deseja estornar esse pagamento?
+        </p>
+        {refundTarget && (
+          <p className="mt-2 rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            {PAYMENT_METHOD_LABELS[refundTarget.method]} —{" "}
+            <strong className="text-foreground">{formatCurrency(refundTarget.amount)}</strong>
+          </p>
+        )}
       </Dialog>
     </main>
   );
