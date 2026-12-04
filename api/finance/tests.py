@@ -415,3 +415,163 @@ class FinanceAndBudgetsTests(TestCase):
         self.api.force_authenticate(user=self.other_admin)
         self.assertEqual(self.api.get("/api/finance/entries/").data["count"], 0)
         self.assertEqual(self.api.get("/api/finance/reports/service-orders/").data["counts"]["total"], 0)
+
+    def test_recurring_monthly_payment_cycle_and_date_filters(self):
+        today = timezone.localdate()
+        curr_month_str = today.strftime("%Y-%m")
+        if today.month == 12:
+            next_month_date = today.replace(year=today.year + 1, month=1, day=1)
+        else:
+            next_month_date = today.replace(month=today.month + 1, day=1)
+        next_month_str = next_month_date.strftime("%Y-%m")
+        next_month_end = next_month_date.replace(day=28).isoformat()
+
+        # Cria despesa fixa mensal já paga no mês atual
+        fixed_res = self.api.post(
+            "/api/finance/entries/",
+            {
+                "entry_type": FinancialEntry.EntryType.PAYABLE,
+                "category": FinancialEntry.Category.FIXED_EXPENSE,
+                "status": FinancialEntry.Status.PAID,
+                "description": "Aluguel Galpão",
+                "amount": "2000.00",
+                "reference_month": curr_month_str,
+                "payment_method": PaymentMethod.TRANSFER,
+            },
+            format="json",
+        )
+        self.assertEqual(fixed_res.status_code, 201, fixed_res.data)
+        fixed_id = fixed_res.data["id"]
+        self.assertEqual(fixed_res.data["status"], FinancialEntry.Status.PAID)
+        self.assertEqual(fixed_res.data["reference_month"], curr_month_str)
+
+        # Cria lançamento avulso com vencimento apenas no mês seguinte
+        one_off_res = self.api.post(
+            "/api/finance/entries/",
+            {
+                "entry_type": FinancialEntry.EntryType.PAYABLE,
+                "category": FinancialEntry.Category.PARTS,
+                "description": "Boleto Peças Próximo Mês",
+                "amount": "500.00",
+                "due_date": next_month_date.replace(day=10).isoformat(),
+            },
+            format="json",
+        )
+        self.assertEqual(one_off_res.status_code, 201, one_off_res.data)
+
+        # No mês atual: fixa aparece como PAID e o boleto do próximo mês não aparece no filtro de data
+        curr_start = today.replace(day=1).isoformat()
+        curr_end = today.isoformat()
+        curr_list = self.api.get(f"/api/finance/entries/?date_from={curr_start}&date_to={curr_end}")
+        self.assertEqual(curr_list.status_code, 200)
+        self.assertEqual(curr_list.data["count"], 1)
+        self.assertEqual(curr_list.data["results"][0]["id"], fixed_id)
+        self.assertEqual(curr_list.data["results"][0]["status"], FinancialEntry.Status.PAID)
+        self.assertEqual(curr_list.data["results"][0]["reference_month"], curr_month_str)
+
+        # Filtro de status no mês atual: PAID encontra, PENDING não encontra
+        self.assertEqual(
+            self.api.get(
+                f"/api/finance/entries/?date_from={curr_start}&date_to={curr_end}&status=PAID"
+            ).data["count"],
+            1,
+        )
+        self.assertEqual(
+            self.api.get(
+                f"/api/finance/entries/?date_from={curr_start}&date_to={curr_end}&status=PENDING"
+            ).data["count"],
+            0,
+        )
+
+        # Summary no mês atual: fixa já está paga
+        curr_sum = self.api.get(
+            f"/api/finance/entries/summary/?date_from={curr_start}&date_to={curr_end}"
+        )
+        self.assertEqual(curr_sum.status_code, 200)
+        self.assertEqual(curr_sum.data["reference_month"], curr_month_str)
+        self.assertEqual(curr_sum.data["fixed_payables"], "2000.00")
+        self.assertEqual(curr_sum.data["fixed_payables_paid"], "2000.00")
+        self.assertEqual(curr_sum.data["fixed_payables_pending"], "0.00")
+        self.assertEqual(curr_sum.data["pending_payables"], "0.00")
+
+        # No mês seguinte: a mesma despesa fixa volta automaticamente a ficar PENDING!
+        next_start = next_month_date.isoformat()
+        next_list = self.api.get(f"/api/finance/entries/?date_from={next_start}&date_to={next_month_end}")
+        self.assertEqual(next_list.status_code, 200)
+        self.assertEqual(next_list.data["count"], 2)
+        fixed_next = next(item for item in next_list.data["results"] if item["id"] == fixed_id)
+        self.assertEqual(fixed_next["status"], FinancialEntry.Status.PENDING)
+        self.assertIsNone(fixed_next["paid_at"])
+        self.assertEqual(fixed_next["reference_month"], next_month_str)
+
+        # Filtro de status no mês seguinte: PENDING encontra fixa + avulso; PAID retorna 0
+        self.assertEqual(
+            self.api.get(
+                f"/api/finance/entries/?date_from={next_start}&date_to={next_month_end}&status=PENDING"
+            ).data["count"],
+            2,
+        )
+        self.assertEqual(
+            self.api.get(
+                f"/api/finance/entries/?date_from={next_start}&date_to={next_month_end}&status=PAID"
+            ).data["count"],
+            0,
+        )
+
+        # Summary no mês seguinte: fixa pendente + boleto avulso = 2500.00
+        next_sum = self.api.get(
+            f"/api/finance/entries/summary/?date_from={next_start}&date_to={next_month_end}"
+        )
+        self.assertEqual(next_sum.status_code, 200)
+        self.assertEqual(next_sum.data["reference_month"], next_month_str)
+        self.assertEqual(next_sum.data["fixed_payables"], "2000.00")
+        self.assertEqual(next_sum.data["fixed_payables_paid"], "0.00")
+        self.assertEqual(next_sum.data["fixed_payables_pending"], "2000.00")
+        self.assertEqual(next_sum.data["pending_payables"], "2500.00")
+
+        # Dar baixa no mês seguinte e depois estornar não afeta o pagamento do mês atual
+        pay_next = self.api.post(
+            f"/api/finance/entries/{fixed_id}/mark-paid/",
+            {"reference_month": next_month_str, "payment_method": PaymentMethod.PIX},
+            format="json",
+        )
+        self.assertEqual(pay_next.status_code, 200)
+        self.assertEqual(pay_next.data["status"], FinancialEntry.Status.PAID)
+        self.assertEqual(pay_next.data["reference_month"], next_month_str)
+
+        reopen_next = self.api.post(
+            f"/api/finance/entries/{fixed_id}/reopen/",
+            {"reference_month": next_month_str},
+            format="json",
+        )
+        self.assertEqual(reopen_next.status_code, 200)
+        self.assertEqual(reopen_next.data["status"], FinancialEntry.Status.PENDING)
+
+        # Mês atual continua PAID
+        curr_check = self.api.get(f"/api/finance/entries/{fixed_id}/?reference_month={curr_month_str}")
+        self.assertEqual(curr_check.status_code, 200)
+        self.assertEqual(curr_check.data["status"], FinancialEntry.Status.PAID)
+
+        # Regime de Caixa inclui o pagamento da fixa com a competência explícita na descrição
+        cf_res = self.api.get(f"/api/finance/reports/cash-flow/?date_from={curr_start}&date_to={curr_end}")
+        self.assertEqual(cf_res.status_code, 200)
+        self.assertEqual(cf_res.data["summary"]["total_outflows"], "2000.00")
+        expected_ref_label = today.strftime("%m/%Y")
+        self.assertTrue(
+            any(
+                f"Aluguel Galpão (Ref. {expected_ref_label})" == m["description"]
+                for m in cf_res.data["movements"]
+            ),
+            cf_res.data["movements"],
+        )
+
+        # DRE do mês atual mostra fixa como paga; DRE do próximo mês mostra fixa como pendente
+        dre_curr = self.api.get(f"/api/finance/reports/dre/?date_from={curr_start}&date_to={curr_end}")
+        self.assertEqual(dre_curr.status_code, 200)
+        self.assertEqual(dre_curr.data["entries_summary"]["payables_paid"], "2000.00")
+        self.assertEqual(dre_curr.data["entries_summary"]["payables_pending"], "0.00")
+
+        dre_next = self.api.get(f"/api/finance/reports/dre/?date_from={next_start}&date_to={next_month_end}")
+        self.assertEqual(dre_next.status_code, 200)
+        self.assertEqual(dre_next.data["entries_summary"]["payables_paid"], "0.00")
+        self.assertEqual(dre_next.data["entries_summary"]["payables_pending"], "2500.00")

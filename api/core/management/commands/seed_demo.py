@@ -8,7 +8,7 @@ from budgets.models import Budget
 from clients.models import Client
 from core.models import Workshop
 from employees.models import Employee
-from finance.models import FinancialEntry
+from finance.models import FinancialEntry, FinancialEntryPayment
 from payments.models import Payment, PaymentMachine, PaymentMachineFee, PaymentMethod, PixAccount
 from products.models import Product
 from sales.models import Sale, SaleProduct
@@ -587,22 +587,33 @@ class Command(BaseCommand):
                  "Manutenção compressor de ar (vencido)", "TecAr Compressores", Decimal("340.00"), today - timedelta(days=2), None, None),
             ]
             for e_type, cat, st, desc, party, amt, due, paid, pm in entries_spec:
+                is_rec = cat == FinancialEntry.Category.FIXED_EXPENSE
                 entry = FinancialEntry.objects.create(
                     workshop=workshop,
                     entry_type=e_type,
                     category=cat,
-                    status=st,
+                    status=FinancialEntry.Status.PENDING if is_rec else st,
                     description=desc,
                     counterparty=party,
                     amount=amt,
-                    is_recurring=(cat == FinancialEntry.Category.FIXED_EXPENSE),
+                    is_recurring=is_rec,
                     due_date=due,
-                    paid_at=paid,
+                    paid_at=None if is_rec else paid,
                     payment_method=pm,
                     pix_account=pix_inter if pm == PaymentMethod.PIX else None,
                     created_by=user,
                 )
-                if paid is not None:
+                if is_rec and st == FinancialEntry.Status.PAID and paid is not None:
+                    FinancialEntryPayment.objects.create(
+                        entry=entry,
+                        reference_month=today.replace(day=1),
+                        amount=amt,
+                        paid_at=paid,
+                        payment_method=pm,
+                        pix_account=pix_inter if pm == PaymentMethod.PIX else None,
+                        paid_by=user,
+                    )
+                elif not is_rec and paid is not None:
                     FinancialEntry.objects.filter(pk=entry.pk).update(paid_at=paid)
 
         credentials_summary = ", ".join(

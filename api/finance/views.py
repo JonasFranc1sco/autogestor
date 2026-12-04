@@ -1,9 +1,10 @@
+import calendar
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Q, Sum
+from django.db.models import Avg, Count, DurationField, Exists, ExpressionWrapper, F, OuterRef, Prefetch, Q, Sum
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, status, viewsets
@@ -23,8 +24,8 @@ from service_order.models import ServiceOrder, ServiceOrderProduct, ServiceOrder
 from users.permissions import IsManagerOrAdmin
 from vehicles.models import Vehicle
 
-from .models import FinancialEntry
-from .serializers import FinancialEntrySerializer
+from .models import FinancialEntry, FinancialEntryPayment
+from .serializers import FinancialEntrySerializer, parse_reference_month
 
 ZERO = Decimal("0.00")
 
@@ -102,75 +103,236 @@ def _payment_split_products_services(payment: Payment) -> tuple[Decimal, Decimal
     return products_share, services_share
 
 
+def _month_end_datetime(month_date: date, user_tz) -> datetime:
+    last_day = calendar.monthrange(month_date.year, month_date.month)[1]
+    return datetime.combine(month_date.replace(day=last_day), datetime.max.time(), tzinfo=user_tz)
+
+
+def _iter_months(date_from: date, date_to: date) -> list[date]:
+    months = []
+    cur = date_from.replace(day=1)
+    end_month = date_to.replace(day=1)
+    while cur <= end_month:
+        months.append(cur)
+        if cur.month == 12:
+            cur = cur.replace(year=cur.year + 1, month=1)
+        else:
+            cur = cur.replace(month=cur.month + 1)
+    return months
+
+
+def _resolve_entries_period(request):
+    user_tz = _resolve_tz(request)
+    today = timezone.now().astimezone(user_tz).date()
+    params = request.query_params
+
+    def _parse_opt(names: tuple[str, ...]):
+        for name in names:
+            raw = (params.get(name) or "").strip()
+            if raw:
+                try:
+                    return datetime.strptime(raw, "%Y-%m-%d").date()
+                except ValueError:
+                    raise ValidationError({name: "Data inválida. Use YYYY-MM-DD."})
+        return None
+
+    date_from = _parse_opt(("date_from", "due_from"))
+    date_to = _parse_opt(("date_to", "due_to"))
+    if date_from and date_to and date_from > date_to:
+        raise ValidationError({"detail": "A data inicial não pode ser maior que a data final."})
+
+    raw_ref = (params.get("reference_month") or "").strip()
+    if raw_ref:
+        try:
+            ref_month = parse_reference_month(raw_ref)
+        except ValueError as exc:
+            raise ValidationError({"reference_month": str(exc)})
+    elif date_from is not None:
+        ref_month = date_from.replace(day=1)
+    elif date_to is not None:
+        ref_month = date_to.replace(day=1)
+    else:
+        ref_month = today.replace(day=1)
+
+    return date_from, date_to, ref_month, today, user_tz
+
+
+def _filter_entries_by_period(queryset, date_from, date_to, user_tz):
+    if date_from is None and date_to is None:
+        return queryset
+
+    one_off_q = Q(is_recurring=False)
+    if date_from is not None and date_to is not None:
+        start = datetime.combine(date_from, datetime.min.time(), tzinfo=user_tz)
+        end = datetime.combine(date_to, datetime.max.time(), tzinfo=user_tz)
+        one_off_q &= (
+            Q(due_date__range=(date_from, date_to))
+            | Q(due_date__isnull=True, created_at__range=(start, end))
+        )
+    elif date_from is not None:
+        start = datetime.combine(date_from, datetime.min.time(), tzinfo=user_tz)
+        one_off_q &= (
+            Q(due_date__gte=date_from)
+            | Q(due_date__isnull=True, created_at__gte=start)
+        )
+    elif date_to is not None:
+        end = datetime.combine(date_to, datetime.max.time(), tzinfo=user_tz)
+        one_off_q &= (
+            Q(due_date__lte=date_to)
+            | Q(due_date__isnull=True, created_at__lte=end)
+        )
+
+    if date_to is not None:
+        recurring_q = Q(is_recurring=True) & (
+            Q(created_at__lte=_month_end_datetime(date_to, user_tz))
+            | Q(_has_ref_payment=True)
+        )
+    else:
+        recurring_q = Q(is_recurring=True)
+
+    return queryset.filter(one_off_q | recurring_q)
+
+
 class FinancialEntryViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
     queryset = FinancialEntry.objects.select_related("pix_account", "created_by").all()
     serializer_class = FinancialEntrySerializer
     permission_classes = [IsManagerOrAdmin]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_fields = ["entry_type", "category", "status", "is_recurring"]
+    filterset_fields = ["entry_type", "category", "is_recurring"]
     search_fields = ["description", "counterparty", "notes"]
     ordering_fields = ["due_date", "amount", "created_at", "status"]
     ordering = ["-is_recurring", "due_date", "-created_at"]
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        if self.request is not None:
+            _, _, ref_month, _, _ = _resolve_entries_period(self.request)
+            context["reference_month"] = ref_month
+        return context
+
     def get_queryset(self):
         queryset = super().get_queryset()
+        date_from, date_to, ref_month, today, user_tz = _resolve_entries_period(self.request)
         params = self.request.query_params
 
-        due_from = (params.get("due_from") or "").strip()
-        if due_from:
-            try:
-                due_from_date = datetime.strptime(due_from, "%Y-%m-%d").date()
-            except ValueError:
-                raise ValidationError({"due_from": "Data inválida. Use YYYY-MM-DD."})
-            queryset = queryset.filter(due_date__gte=due_from_date)
+        ref_payments_qs = FinancialEntryPayment.objects.filter(
+            reference_month=ref_month
+        ).select_related("pix_account")
+        queryset = queryset.prefetch_related(
+            Prefetch("monthly_payments", queryset=ref_payments_qs, to_attr="ref_month_payments")
+        ).annotate(
+            _has_ref_payment=Exists(
+                FinancialEntryPayment.objects.filter(
+                    entry=OuterRef("pk"),
+                    reference_month=ref_month,
+                )
+            )
+        )
 
-        due_to = (params.get("due_to") or "").strip()
-        if due_to:
-            try:
-                due_to_date = datetime.strptime(due_to, "%Y-%m-%d").date()
-            except ValueError:
-                raise ValidationError({"due_to": "Data inválida. Use YYYY-MM-DD."})
-            queryset = queryset.filter(due_date__lte=due_to_date)
+        queryset = _filter_entries_by_period(queryset, date_from, date_to, user_tz)
+
+        status_param = (params.get("status") or "").strip()
+        if status_param == FinancialEntry.Status.PAID:
+            queryset = queryset.exclude(status=FinancialEntry.Status.CANCELLED).filter(
+                Q(is_recurring=False, status=FinancialEntry.Status.PAID)
+                | Q(is_recurring=True, _has_ref_payment=True)
+            )
+        elif status_param == FinancialEntry.Status.PENDING:
+            queryset = queryset.exclude(status=FinancialEntry.Status.CANCELLED).filter(
+                Q(is_recurring=False, status=FinancialEntry.Status.PENDING)
+                | Q(is_recurring=True, _has_ref_payment=False)
+            )
+        elif status_param == FinancialEntry.Status.CANCELLED:
+            queryset = queryset.filter(status=FinancialEntry.Status.CANCELLED)
 
         if params.get("overdue_only") == "true":
             queryset = queryset.filter(
                 status=FinancialEntry.Status.PENDING,
                 is_recurring=False,
                 due_date__isnull=False,
-                due_date__lt=timezone.localdate(),
+                due_date__lt=today,
             )
         return queryset
 
     @action(detail=False, methods=["get"], url_path="summary")
     def summary(self, request):
         workshop = _get_workshop(request)
-        today = timezone.localdate()
-        qs = FinancialEntry.objects.filter(workshop=workshop).exclude(
-            status=FinancialEntry.Status.CANCELLED
+        date_from, date_to, ref_month, today, user_tz = _resolve_entries_period(request)
+
+        qs = (
+            FinancialEntry.objects.filter(workshop=workshop)
+            .exclude(status=FinancialEntry.Status.CANCELLED)
+            .annotate(
+                _has_ref_payment=Exists(
+                    FinancialEntryPayment.objects.filter(
+                        entry=OuterRef("pk"),
+                        reference_month=ref_month,
+                    )
+                )
+            )
         )
-        pending = qs.filter(status=FinancialEntry.Status.PENDING)
+        qs = _filter_entries_by_period(qs, date_from, date_to, user_tz)
+
+        one_off_pending = qs.filter(is_recurring=False, status=FinancialEntry.Status.PENDING)
+        recurring_qs = qs.filter(is_recurring=True)
+        recurring_ids = list(recurring_qs.values_list("id", flat=True))
+        payments_by_entry = {
+            p.entry_id: p
+            for p in FinancialEntryPayment.objects.filter(
+                entry_id__in=recurring_ids,
+                reference_month=ref_month,
+            )
+        }
+
+        pending_payables = _q2(
+            one_off_pending.filter(entry_type=FinancialEntry.EntryType.PAYABLE).aggregate(t=Sum("amount"))["t"]
+        )
+        pending_receivables = _q2(
+            one_off_pending.filter(entry_type=FinancialEntry.EntryType.RECEIVABLE).aggregate(t=Sum("amount"))["t"]
+        )
+        overdue_payables = _q2(
+            one_off_pending.filter(
+                entry_type=FinancialEntry.EntryType.PAYABLE,
+                due_date__isnull=False,
+                due_date__lt=today,
+            ).aggregate(t=Sum("amount"))["t"]
+        )
+
+        fixed_payables = ZERO
+        fixed_payables_paid = ZERO
+        fixed_payables_pending = ZERO
+
+        for entry in recurring_qs:
+            payment = payments_by_entry.get(entry.id)
+            amt = _q2(payment.amount) if payment is not None else _q2(entry.amount)
+            if entry.entry_type == FinancialEntry.EntryType.PAYABLE:
+                fixed_payables += amt
+                if payment is not None:
+                    fixed_payables_paid += amt
+                else:
+                    fixed_payables_pending += amt
+                    pending_payables += amt
+            elif payment is None:
+                pending_receivables += amt
+
         return Response({
-            "pending_payables": _fmt(
-                pending.filter(entry_type=FinancialEntry.EntryType.PAYABLE).aggregate(t=Sum("amount"))["t"]
-            ),
-            "pending_receivables": _fmt(
-                pending.filter(entry_type=FinancialEntry.EntryType.RECEIVABLE).aggregate(t=Sum("amount"))["t"]
-            ),
-            "overdue_payables": _fmt(
-                pending.filter(
-                    entry_type=FinancialEntry.EntryType.PAYABLE,
-                    is_recurring=False,
-                    due_date__isnull=False,
-                    due_date__lt=today,
-                ).aggregate(t=Sum("amount"))["t"]
-            ),
-            "fixed_payables": _fmt(
-                qs.filter(
-                    entry_type=FinancialEntry.EntryType.PAYABLE,
-                    is_recurring=True,
-                ).aggregate(t=Sum("amount"))["t"]
-            ),
+            "reference_month": ref_month.strftime("%Y-%m"),
+            "pending_payables": _fmt(pending_payables),
+            "pending_receivables": _fmt(pending_receivables),
+            "overdue_payables": _fmt(overdue_payables),
+            "fixed_payables": _fmt(fixed_payables),
+            "fixed_payables_paid": _fmt(fixed_payables_paid),
+            "fixed_payables_pending": _fmt(fixed_payables_pending),
         })
+
+    def _resolve_action_ref_month(self, request) -> date:
+        user_tz = _resolve_tz(request)
+        today = timezone.now().astimezone(user_tz).date()
+        raw_ref = request.data.get("reference_month") or request.query_params.get("reference_month")
+        try:
+            return parse_reference_month(raw_ref, fallback=today)
+        except ValueError as exc:
+            raise ValidationError({"reference_month": str(exc)})
 
     @action(detail=True, methods=["post"], url_path="mark-paid")
     def mark_paid(self, request, pk=None):
@@ -180,17 +342,50 @@ class FinancialEntryViewSet(TenantViewSetMixin, viewsets.ModelViewSet):
                 {"detail": "Não é possível baixar um lançamento cancelado."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        payment_method = request.data.get("payment_method")
+        valid_pm = payment_method if payment_method in PaymentMethod.values else None
+
+        if entry.is_recurring:
+            ref_month = self._resolve_action_ref_month(request)
+            payment, _ = FinancialEntryPayment.objects.update_or_create(
+                entry=entry,
+                reference_month=ref_month,
+                defaults={
+                    "amount": entry.amount,
+                    "paid_at": timezone.now(),
+                    "payment_method": valid_pm or entry.payment_method,
+                    "pix_account": entry.pix_account,
+                    "paid_by": request.user if request.user.is_authenticated else None,
+                },
+            )
+            if valid_pm and entry.payment_method != valid_pm:
+                entry.payment_method = valid_pm
+                entry.save(update_fields=["payment_method", "updated_at"])
+            entry.ref_month_payments = [payment]
+            entry._ref_month_override = ref_month
+            serializer = self.get_serializer(entry)
+            return Response(serializer.data)
+
         entry.status = FinancialEntry.Status.PAID
         entry.paid_at = timezone.now()
-        payment_method = request.data.get("payment_method")
-        if payment_method in PaymentMethod.values:
-            entry.payment_method = payment_method
+        if valid_pm:
+            entry.payment_method = valid_pm
         entry.save(update_fields=["status", "paid_at", "payment_method", "updated_at"])
         return Response(self.get_serializer(entry).data)
 
     @action(detail=True, methods=["post"], url_path="reopen")
     def reopen(self, request, pk=None):
         entry = self.get_object()
+        if entry.is_recurring:
+            ref_month = self._resolve_action_ref_month(request)
+            entry.monthly_payments.filter(reference_month=ref_month).delete()
+            if entry.status == FinancialEntry.Status.CANCELLED:
+                entry.status = FinancialEntry.Status.PENDING
+                entry.save(update_fields=["status", "updated_at"])
+            entry.ref_month_payments = []
+            entry._ref_month_override = ref_month
+            return Response(self.get_serializer(entry).data)
+
         entry.status = FinancialEntry.Status.PENDING
         entry.paid_at = None
         entry.save(update_fields=["status", "paid_at", "updated_at"])
@@ -871,6 +1066,7 @@ class CashFlowReportView(APIView):
 
         paid_entries = FinancialEntry.objects.filter(
             workshop=workshop,
+            is_recurring=False,
             status=FinancialEntry.Status.PAID,
             paid_at__range=(start, end),
         )
@@ -887,6 +1083,33 @@ class CashFlowReportView(APIView):
                 "date": entry.paid_at.isoformat(),
                 "type": mtype,
                 "description": entry.description,
+                "category": entry.get_category_display(),
+                "amount": _fmt(amt),
+            })
+
+        paid_recurring = (
+            FinancialEntryPayment.objects.filter(
+                entry__workshop=workshop,
+                entry__is_recurring=True,
+                paid_at__range=(start, end),
+            )
+            .exclude(entry__status=FinancialEntry.Status.CANCELLED)
+            .select_related("entry")
+        )
+        for payment in paid_recurring:
+            entry = payment.entry
+            day_str = payment.paid_at.astimezone(user_tz).date().isoformat()
+            amt = _q2(payment.amount)
+            if entry.entry_type == FinancialEntry.EntryType.RECEIVABLE:
+                daily_map[day_str]["inflows"] += amt
+                mtype = "INFLOW"
+            else:
+                daily_map[day_str]["outflows"] += amt
+                mtype = "OUTFLOW"
+            movements.append({
+                "date": payment.paid_at.isoformat(),
+                "type": mtype,
+                "description": f"{entry.description} (Ref. {payment.reference_month.strftime('%m/%Y')})",
                 "category": entry.get_category_display(),
                 "amount": _fmt(amt),
             })
@@ -911,20 +1134,34 @@ class CashFlowReportView(APIView):
                 "accumulated": _fmt(accumulated),
             })
 
-        today = timezone.localdate()
-        pending_qs = FinancialEntry.objects.filter(
-            workshop=workshop, status=FinancialEntry.Status.PENDING
+        today = timezone.now().astimezone(user_tz).date()
+        current_month = today.replace(day=1)
+        one_off_pending = FinancialEntry.objects.filter(
+            workshop=workshop,
+            is_recurring=False,
+            status=FinancialEntry.Status.PENDING,
+        )
+        recurring_unpaid = (
+            FinancialEntry.objects.filter(
+                workshop=workshop,
+                is_recurring=True,
+            )
+            .exclude(status=FinancialEntry.Status.CANCELLED)
+            .exclude(monthly_payments__reference_month=current_month)
         )
         pending_payables = _q2(
-            pending_qs.filter(entry_type=FinancialEntry.EntryType.PAYABLE).aggregate(t=Sum("amount"))["t"]
+            one_off_pending.filter(entry_type=FinancialEntry.EntryType.PAYABLE).aggregate(t=Sum("amount"))["t"]
+        ) + _q2(
+            recurring_unpaid.filter(entry_type=FinancialEntry.EntryType.PAYABLE).aggregate(t=Sum("amount"))["t"]
         )
         pending_receivables = _q2(
-            pending_qs.filter(entry_type=FinancialEntry.EntryType.RECEIVABLE).aggregate(t=Sum("amount"))["t"]
+            one_off_pending.filter(entry_type=FinancialEntry.EntryType.RECEIVABLE).aggregate(t=Sum("amount"))["t"]
+        ) + _q2(
+            recurring_unpaid.filter(entry_type=FinancialEntry.EntryType.RECEIVABLE).aggregate(t=Sum("amount"))["t"]
         )
         overdue_payables = _q2(
-            pending_qs.filter(
+            one_off_pending.filter(
                 entry_type=FinancialEntry.EntryType.PAYABLE,
-                is_recurring=False,
                 due_date__isnull=False,
                 due_date__lt=today,
             ).aggregate(t=Sum("amount"))["t"]
@@ -954,6 +1191,7 @@ class DreReportView(APIView):
 
     def get(self, request):
         workshop = _get_workshop(request)
+        user_tz = _resolve_tz(request)
         date_from, date_to, start, end = _parse_period(request)
 
         os_qs = ServiceOrder.objects.filter(
@@ -969,23 +1207,73 @@ class DreReportView(APIView):
         os_products = ServiceOrderProduct.objects.filter(service_order__in=os_qs).select_related("product")
         sale_products = SaleProduct.objects.filter(sale__in=sales_qs).select_related("product")
 
-        period_entries = (
-            FinancialEntry.objects.filter(workshop=workshop)
+        one_off_entries = (
+            FinancialEntry.objects.filter(workshop=workshop, is_recurring=False)
             .exclude(status=FinancialEntry.Status.CANCELLED)
             .filter(
-                Q(is_recurring=True, created_at__lte=end)
-                | Q(is_recurring=False, due_date__range=(date_from, date_to))
-                | Q(is_recurring=False, due_date__isnull=True, created_at__range=(start, end))
+                Q(due_date__range=(date_from, date_to))
+                | Q(due_date__isnull=True, created_at__range=(start, end))
                 | Q(status=FinancialEntry.Status.PAID, paid_at__range=(start, end))
             )
             .distinct()
         )
 
+        period_months = _iter_months(date_from, date_to)
+        recurring_entries = list(
+            FinancialEntry.objects.filter(
+                workshop=workshop,
+                is_recurring=True,
+                created_at__lte=end,
+            ).exclude(status=FinancialEntry.Status.CANCELLED)
+        )
+        recurring_payments_map = {
+            (p.entry_id, p.reference_month): p
+            for p in FinancialEntryPayment.objects.filter(
+                entry__in=recurring_entries,
+                reference_month__in=period_months,
+            )
+        }
+
         other_receivables = _q2(
-            period_entries.filter(
+            one_off_entries.filter(
                 entry_type=FinancialEntry.EntryType.RECEIVABLE
             ).aggregate(t=Sum("amount"))["t"]
         )
+
+        by_cat = defaultdict(lambda: {"total": ZERO, "paid": ZERO, "pending": ZERO})
+        payables_total = ZERO
+        payables_paid = ZERO
+        payables_pending = ZERO
+
+        for entry in one_off_entries.filter(entry_type=FinancialEntry.EntryType.PAYABLE):
+            amt = _q2(entry.amount)
+            payables_total += amt
+            by_cat[entry.category]["total"] += amt
+            if entry.status == FinancialEntry.Status.PAID:
+                payables_paid += amt
+                by_cat[entry.category]["paid"] += amt
+            else:
+                payables_pending += amt
+                by_cat[entry.category]["pending"] += amt
+
+        for entry in recurring_entries:
+            for month in period_months:
+                payment = recurring_payments_map.get((entry.id, month))
+                month_cutoff = min(end, _month_end_datetime(month, user_tz))
+                if payment is None and entry.created_at > month_cutoff:
+                    continue
+                amt = _q2(payment.amount) if payment is not None else _q2(entry.amount)
+                if entry.entry_type == FinancialEntry.EntryType.RECEIVABLE:
+                    other_receivables += amt
+                else:
+                    payables_total += amt
+                    by_cat[entry.category]["total"] += amt
+                    if payment is not None:
+                        payables_paid += amt
+                        by_cat[entry.category]["paid"] += amt
+                    else:
+                        payables_pending += amt
+                        by_cat[entry.category]["pending"] += amt
 
         gross_services = sum((_q2(i.price) for i in os_services), ZERO)
         gross_products = (
@@ -1034,23 +1322,6 @@ class DreReportView(APIView):
                 )
             if item.service.is_outsourced:
                 outsourced_calc += _q2(item.service.outsourced_cost)
-
-        payables_qs = period_entries.filter(entry_type=FinancialEntry.EntryType.PAYABLE)
-        by_cat = defaultdict(lambda: {"total": ZERO, "paid": ZERO, "pending": ZERO})
-        payables_total = ZERO
-        payables_paid = ZERO
-        payables_pending = ZERO
-
-        for entry in payables_qs:
-            amt = _q2(entry.amount)
-            payables_total += amt
-            by_cat[entry.category]["total"] += amt
-            if entry.status == FinancialEntry.Status.PAID:
-                payables_paid += amt
-                by_cat[entry.category]["paid"] += amt
-            else:
-                payables_pending += amt
-                by_cat[entry.category]["pending"] += amt
 
         parts_cost = parts_cmv + by_cat[FinancialEntry.Category.PARTS]["total"]
         commission_cost = commissions_calc + by_cat[FinancialEntry.Category.COMMISSION]["total"]
